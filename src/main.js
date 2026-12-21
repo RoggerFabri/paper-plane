@@ -142,12 +142,12 @@ const MENUS = {
   title: () => ({
     title: 'Paper Plane',
     subtitle: 'Fly anywhere. The rings are there if you feel like it.',
-    buttons: [['Fly', start], [sceneLabel(), nextScene], [timeLabel(), nextTime], [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds]],
+    buttons: [['Fly', start], ...tiltButton(), [sceneLabel(), nextScene], [timeLabel(), nextTime], [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds]],
   }),
   pause: () => ({
     title: 'Paused',
     subtitle: '',
-    buttons: [['Resume', resume], [sceneLabel(), nextScene], [timeLabel(), nextTime], [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds], ['Quit', exitApp]],
+    buttons: [['Resume', resume], ...tiltButton(), [sceneLabel(), nextScene], [timeLabel(), nextTime], [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds], ['Quit', exitApp]],
   }),
 };
 
@@ -188,6 +188,16 @@ function toast(text) {
   $('toast').classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2200);
+}
+
+// Phones only: on a TV the Magic Remote is the motion source and the menu stays clean.
+function tiltButton() {
+  return input.gyro.available && !input.motion.available ? [[input.gyro.active ? 'Tilt: on' : 'Enable tilt', enableTilt]] : [];
+}
+
+async function enableTilt() {
+  const on = await input.gyro.enable();
+  toast(on ? 'Tilt on — hold the phone comfortably' : 'Tilt permission denied');
 }
 
 function start() {

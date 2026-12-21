@@ -1,6 +1,7 @@
 // One input layer for every controller: Magic Remote motion on the TV, mouse or arrow keys on a laptop.
 // Outputs bank/pitch in [-1, 1] (right / nose up positive) and throttle in [0, 1].
 import { MotionSensor } from './remote.js';
+import { PhoneMotion } from './gyro.js';
 import { tiltFromGravity, axis } from './tilt.js';
 
 const DEG = Math.PI / 180;
@@ -21,6 +22,7 @@ export class Input {
     this.handlers = { ok: [], back: [] };
     this.okAt = 0;
     this.motion = new MotionSensor((r) => { this.tilt = tiltFromGravity(r.gravity) ?? this.tilt; });
+    this.gyro = new PhoneMotion((r) => { this.tilt = { pitchUp: r.pitch, rollRight: r.roll }; });
 
     addEventListener('keydown', (e) => this.onKey(e, true));
     addEventListener('keyup', (e) => this.onKey(e, false));
@@ -32,6 +34,13 @@ export class Input {
       if (e.button === 0 && !e.target.closest('button')) this.fire('ok');
     });
     addEventListener('wheel', (e) => { this.throttle = clamp(this.throttle - e.deltaY * 0.0015, 0, 1); }, { passive: true });
+    // Touch drag steers where there is no gyroscope or permission was denied.
+    const touchSteer = (e) => {
+      const t = e.touches[0];
+      if (t) this.pointer = { x: (t.clientX / innerWidth) * 2 - 1, y: (t.clientY / innerHeight) * 2 - 1 };
+    };
+    addEventListener('touchstart', touchSteer, { passive: true });
+    addEventListener('touchmove', touchSteer, { passive: true });
   }
 
   on(event, fn) { this.handlers[event].push(fn); }
@@ -62,6 +71,7 @@ export class Input {
 
   recentre() {
     if (this.tilt) this.neutralPitch = this.tilt.pitchUp;
+    if (this.gyro.active) this.gyro.recalibrate();
   }
 
   update(now) {
@@ -75,6 +85,10 @@ export class Input {
       this.source = 'remote';
       bank = axis(this.tilt.rollRight, 3 * DEG, 40 * DEG);
       pitch = axis(this.tilt.pitchUp - this.neutralPitch, 3 * DEG, 30 * DEG);
+    } else if (this.gyro.fresh(now) && this.tilt) {
+      this.source = 'phone';
+      bank = axis(this.tilt.rollRight, 3 * DEG, 40 * DEG);
+      pitch = axis(this.tilt.pitchUp, 3 * DEG, 30 * DEG);
     } else if (keyBank || keyPitch) {
       this.source = 'keys';
       bank = keyBank;
