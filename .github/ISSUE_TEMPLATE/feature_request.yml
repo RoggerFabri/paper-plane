@@ -1,0 +1,29 @@
+name: Feature request
+description: An idea for the game or the repo
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: What problem or feeling does it solve?
+      description: Paper Plane is a calm free-flight game with no score and no timer; ideas that fit that mood are the easiest to say yes to.
+      placeholder: I want a reason to look up instead of straight ahead...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would it look like?
+      placeholder: Thermals — columns of rising air shown by heat shimmer that lift the plane.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: textarea
+    id: extras
+    attributes:
+      label: Anything else?

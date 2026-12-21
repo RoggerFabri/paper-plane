@@ -1,0 +1,37 @@
+name: Bug report
+description: Something is broken or behaves wrong
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+      placeholder: The plane falls through the terrain near the village...
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start Islands
+        2. Fly towards the village at noon
+        3. See the problem
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: TV model, webOS version and app version, or browser and OS if you saw it in `npm run serve`.
+      placeholder: LG G3, webOS 11.2, app 0.2.0
+    validations:
+      required: true
+  - type: textarea
+    id: extras
+    attributes:
+      label: Anything else?
+      description: Screenshots, or the `?debug` fps and draw-call readout.

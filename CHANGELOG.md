@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to this project are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
+
+## [0.2.0] - 2026-12-21
+
+First public release.
+
+### Added
+
+- Two scenes, remembered between launches: **Islands** (golden rings over villages, forests and open water, with surf, sailboats, fishing boats and circling gulls) and **Candy Kingdom** (soda lakes, gingerbread villages, pinwheel windmills, gummy bears, hot-air balloons and a rainbow).
+- Magic Remote motion controls in the packaged app — roll to bank, tip to climb or dive, wheel for speed, OK to re-centre, Back to pause — plus mouse and arrow keys in a desktop browser.
+- A 10- or 30-minute day-night cycle, or fixed sunset, noon and night, with moving sun, twilight, stars, moon and shooting stars.
+- Generative music and sound effects built with Web Audio — no audio files.
+- Optional rings to fly through; no score, no timer.
+- Terrain avoidance: the plane climbs over land ahead and slides around giant candy canes.
+- CI that lints, tests and packages on every push and pull request; tag pushes publish a GitHub Release with the `.ipk` and a Homebrew Channel manifest (`com.rogger.paperplane.manifest.json`, sha256 of the package).
+- MIT license.
+
+[0.2.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.2.0
