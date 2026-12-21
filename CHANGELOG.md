@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [Unreleased]
+
+### Added
+
+- Phone steering in the browser build: an **Enable tilt** button on the title and pause menus calibrates the phone's gyroscope to the current hold, follows screen orientation, and falls back to touch drag when permission is denied. The packaged TV app keeps the Magic Remote.
+
 ## [0.2.0] - 2026-12-21
 
 First public release.

@@ -4,7 +4,7 @@ A calm free-flight game for LG webOS TVs: glide a paper plane over a low-poly wo
 
 ![Paper Plane gliding over the Islands](docs/screenshots/islands-day.png)
 
-**[Fly it in your browser](https://roggerfabri.github.io/paper-plane/)** with mouse or arrow keys — the Magic Remote motion controls belong to the packaged TV app.
+**[Fly it in your browser](https://roggerfabri.github.io/paper-plane/)** with mouse, arrow keys or a tilted phone — enable tilt on the title screen; the Magic Remote motion controls belong to the packaged TV app and stay untouched.
 
 ![Flight over the Islands](docs/screenshots/capture.gif)
 
@@ -25,6 +25,7 @@ Built with three.js, bundled into a single classic script by esbuild and package
 - Generative music (calm pads and bells on Islands, a music-box arpeggio in the Candy Kingdom), speed-following wind, and a chime or a bubbly pop for each ring (Web Audio, no files). Music and sounds can be switched off.
 - Terrain avoidance: the plane climbs over land ahead and slides around giant candy canes in Candy Kingdom.
 - Mouse or arrow keys work in a desktop browser.
+- Phone steering in the browser: **Enable tilt** on the title or pause menu calibrates the phone's gyroscope to however you hold it, handles screen orientation, and falls back to touch drag when permission is denied. The TV keeps the Magic Remote.
 
 ## Install
 
