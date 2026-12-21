@@ -15,6 +15,8 @@ import { waterHeight } from './water.js';
 import { Input } from './input.js';
 import { FLIGHT, createFlightState, stepFlight } from './flight.js';
 import { nudgeOffSpaceBodies } from './space-flight.js';
+import { SPACE_LANDMARKS } from './deep-space.js';
+import { createReveals, updateReveals } from './landmark-reveal.js';
 import { SoundScape } from './audio.js';
 
 const launch = JSON.parse(window.webOSSystem?.launchParams || window.PalmSystem?.launchParams || '{}');
@@ -278,6 +280,54 @@ function toast(text) {
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2200);
 }
 
+// Deep Space landmark names: one quiet label per body, projected onto the body each frame
+// while playing. The trigger maths lives in landmark-reveal.js; this only moves DOM.
+const landmarkLayer = $('labels');
+const landmarkReveals = createReveals(SPACE_LANDMARKS);
+const landmarkOffsets = SPACE_LANDMARKS.map((d) => (d.offset ? new THREE.Vector3().fromArray(d.offset) : null));
+const landmarkEls = SPACE_LANDMARKS.map((def) => {
+  const el = document.createElement('div');
+  el.className = 'landmark';
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  el.append(dot, def.name);
+  landmarkLayer.append(el);
+  return el;
+});
+const landmarkAt = new THREE.Vector3();
+const landmarkLook = new THREE.Vector3();
+function updateLandmarks(dt) {
+  if (!world.space || state !== 'play') {
+    for (const r of landmarkReveals) { r.shown = false; r.t = 0; }
+    for (const el of landmarkEls) el.classList.remove('show');
+    return;
+  }
+  const look = camera.getWorldDirection(landmarkLook);
+  updateReveals(landmarkReveals, dt, { pos: camera.position, lookDir: look });
+  // Quiet means one name at a time: of everything in view, the body closest to the
+  // view centre wears the label; the rest stay silent until they take the centre.
+  let best = -1;
+  let bestDot = -Infinity;
+  landmarkReveals.forEach((r, i) => {
+    if (!r.shown) return;
+    const off = landmarkOffsets[i];
+    if (off) landmarkAt.copy(off);
+    else landmarkAt.fromArray(SPACE_LANDMARKS[i].pos).sub(camera.position);
+    const dot = landmarkAt.normalize().dot(look);
+    if (dot > bestDot) { bestDot = dot; best = i; }
+  });
+  for (const el of landmarkEls) el.classList.remove('show');
+  if (best < 0) return;
+  const off = landmarkOffsets[best];
+  if (off) landmarkAt.copy(camera.position).add(off);
+  else landmarkAt.fromArray(SPACE_LANDMARKS[best].pos);
+  landmarkAt.project(camera);
+  if (landmarkAt.z > 1) return; // behind the camera
+  const el = landmarkEls[best];
+  el.style.transform = `translate(${((landmarkAt.x + 1) / 2) * innerWidth + 26}px, ${((1 - landmarkAt.y) / 2) * innerHeight}px) translateY(-50%)`;
+  el.classList.add('show');
+}
+
 // Phone vs desktop: the primary pointer is coarse, or the device is touch-only with no fine pointer.
 const touchDevice = () => matchMedia('(pointer: coarse)').matches
   || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
@@ -455,6 +505,7 @@ function frame(now) {
 
   trails.update(plane);
   placeCamera(dt);
+  updateLandmarks(dt);
   world.update(dt, camera, plane.position);
   birds?.update(dt, plane.position);
   balloons?.update(dt, plane.position);

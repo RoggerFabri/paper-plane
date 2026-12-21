@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Zen Mode** lets you fly without rings, direction arrows, or ring chimes. It remembers your choice without changing your music or sound settings.
 - Controls shown in the menu now match your device: Magic Remote, touch or tilt, or mouse and keyboard.
+- Deep Space names what you fly past: a body's name fades in beside it while the body is in view — the Sun, the eight planets, the satellite — and the Moon's as you close on it, then fades out again.
 
 ### Changed
 

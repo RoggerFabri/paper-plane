@@ -58,6 +58,10 @@ as art (Sun, eight planets, a cratered Moon, a satellite), so it ships first.
   small dot leader), phone media query like the other HUD text.
 - CHANGELOG gets an Unreleased entry.
 
+Quiet means **one name at a time**: of every body in view, the one closest to the view
+centre wears the label (my call — the first headless check showed six names at the
+spawn, which is noise, not discovery). The rest stay silent until they take the centre.
+
 ## Left to the builder
 
 - Cone angle: 34° half-angle (the mockup's value) as the default.

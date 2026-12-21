@@ -236,6 +236,21 @@ const LANDMARKS = {
   neptune: polar(80, -8, 2350), // bank right to find it
 };
 
+// Quiet name reveals (landmark-reveal.js, driven by main.js): backdrop bodies keep their
+// offset — their direction is constant because the backdrop group is pinned to the camera
+// (translation only, never rotated); the Moon and the satellite are world-local and carry
+// positions instead.
+export const SPACE_LANDMARKS = [
+  ...Object.entries(LANDMARKS).map(([key, offset]) => ({
+    name: key[0].toUpperCase() + key.slice(1),
+    kind: 'view',
+    dir: [offset.x, offset.y, offset.z],
+    offset: [offset.x, offset.y, offset.z],
+  })),
+  { name: 'Moon', kind: 'near', pos: [MOON.x, MOON.y, MOON.z], dist: 320 },
+  { name: 'Satellite', kind: 'view', pos: [SAT.x, SAT.y, SAT.z] },
+];
+
 function landmark(name, pos, radius, detail, fn, opts) {
   const mesh = new THREE.Mesh(faceted(new THREE.IcosahedronGeometry(radius, detail), fn, opts), basic());
   mesh.name = name;

@@ -22,6 +22,14 @@
     #hint { bottom: 120px; }
     #toast { bottom: 190px; }
 
+    /* Deep Space landmark names: quiet uppercase type at the HUD scale, faded by a class so
+       fade-in and fade-out can differ. main.js projects each label onto its body; the layer
+       never takes pointer events. */
+    #labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+    .landmark { position: absolute; left: 0; top: 0; color: rgba(235, 240, 255, 0.85); font-size: 26px; font-weight: 500; letter-spacing: 0.3em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 0 12px rgba(5, 10, 30, 0.9); opacity: 0; transition: opacity 0.5s ease; }
+    .landmark.show { opacity: 0.85; transition: opacity 0.9s ease; }
+    .landmark .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: rgba(235, 240, 255, 0.5); vertical-align: middle; margin-right: 14px; }
+
     /* overflow + auto margins: a tall title or pause menu scrolls instead of being clipped by the
        centered flex (auto margins collapse to 0 when the panel is taller than the viewport). */
     #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; overflow: auto; background: radial-gradient(ellipse at center, rgba(20, 30, 60, 0.15), rgba(20, 30, 60, 0.55)); }
@@ -64,6 +72,8 @@
       #help { font-size: 13px; margin: 22px 4vw 0; }
       #speed { left: 24px; bottom: 32px; width: min(280px, calc(100vw - 48px)); }
       .note { font-size: 15px; padding: 9px 16px; white-space: normal; max-width: calc(100vw - 24px); text-align: center; }
+      .landmark { font-size: 14px; letter-spacing: 0.22em; }
+      .landmark .dot { width: 3px; height: 3px; margin-right: 8px; }
     }
   </style>
 </head>
@@ -72,6 +82,7 @@
   <div id="arrow" class="hud"></div>
   <div id="hint" class="note">Move the remote a little to keep steering</div>
   <div id="toast" class="note"></div>
+  <div id="labels"></div>
   <div id="fps"></div>
   <div id="overlay">
     <div class="panel">
