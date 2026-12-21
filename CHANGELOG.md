@@ -3,13 +3,18 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [0.6.0] - 2026-12-21
+
+### Added
+
+- Deep Space names what you fly past: a body's name fades in beside it while the body is in view — the Sun, the eight planets, the satellite — and the Moon's as you close on it, then fades out again. One name at a time, the body closest to the view centre.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
 
 - **Zen Mode** lets you fly without rings, direction arrows, or ring chimes. It remembers your choice without changing your music or sound settings.
 - Controls shown in the menu now match your device: Magic Remote, touch or tilt, or mouse and keyboard.
-- Deep Space names what you fly past: a body's name fades in beside it while the body is in view — the Sun, the eight planets, the satellite — and the Moon's as you close on it, then fades out again.
 
 ### Changed
 
@@ -53,6 +58,7 @@ First public release.
 - CI that lints, tests and packages on every push and pull request; tag pushes publish a GitHub Release with the `.ipk` and a Homebrew Channel manifest (`com.rogger.paperplane.manifest.json`, sha256 of the package).
 - MIT license.
 
+[0.6.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.6.0
 [0.5.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.5.0
 [0.4.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.4.0
 [0.3.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.3.0
