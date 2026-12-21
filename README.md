@@ -2,6 +2,16 @@
 
 A calm free-flight game for LG webOS TVs: glide a paper plane over a low-poly world by tilting the Magic Remote. No score, no timer; rings are there to fly through if you feel like it.
 
+![Paper Plane gliding over the Islands](docs/screenshots/islands-day.png)
+
+**[Fly it in your browser](https://roggerfabri.github.io/paper-plane/)** with mouse or arrow keys — the Magic Remote motion controls belong to the packaged TV app.
+
+![Flight over the Islands](docs/screenshots/capture.gif)
+
+| Islands at sunset | Candy Kingdom |
+| --- | --- |
+| ![Islands at sunset](docs/screenshots/islands-sunset.png) | ![Candy Kingdom](docs/screenshots/candy-day.png) |
+
 Built with three.js, bundled into a single classic script by esbuild and packaged as a webOS web app. Developed on an LG OLED65G36LA (G3) running webOS 11.2 (Chrome 132, Mali-G52 GPU).
 
 ## Features
@@ -51,7 +61,7 @@ Dev builds report fps, draw calls and input state every 5 s to a collector on th
 git tag vX.Y.Z && git push origin vX.Y.Z
 ```
 
-CI lints, tests and builds with telemetry off, then publishes the `.ipk` and the manifest to the release. Use `https://github.com/RoggerFabri/paper-plane/releases/latest/download/com.rogger.paperplane.manifest.json` as the `manifestUrl` when listing the app in [webosbrew's apps-repo](https://github.com/webosbrew/apps-repo); it always resolves to the newest release.
+CI lints, tests and builds with telemetry off, then publishes the `.ipk` and the manifest to the release. What shipped when lives in [CHANGELOG.md](CHANGELOG.md). Use `https://github.com/RoggerFabri/paper-plane/releases/latest/download/com.rogger.paperplane.manifest.json` as the `manifestUrl` when listing the app in [webosbrew's apps-repo](https://github.com/webosbrew/apps-repo); it always resolves to the newest release.
 
 ## Things learned on the G3
 
