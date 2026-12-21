@@ -38,6 +38,11 @@ export const SPACE_ROUTE = [
 ];
 
 const MOON = { x: -185, y: 115, z: -640, radius: 90 };
+// Earth as the Moon's local companion: the pair is the centre of the neighbourhood, so
+// the family reads from spawn and from the route's moon loop. Clear of every route leg
+// (tests/deep-space.test.js pins the clearance) and of the belt; collidable, so the plane
+// is nudged off it gently like every other body.
+export const EARTH = { x: 96, y: 335, z: -1043, radius: 150 };
 const SAT = { x: 170, y: 188, z: -505 };
 const SKY_RADIUS = 2420;
 const STAR_RADIUS = 2300;
@@ -226,7 +231,6 @@ const LANDMARKS = {
   sun: polar(18, 6, 1900),
   mercury: polar(13, 2, 1750),
   venus: polar(24, 10, 1850),
-  earth: polar(-27, 14, 2000),
   mars: polar(8, -6, 1600), // inner side of the belt arc
   jupiter: polar(38, 8, 2150), // beyond the belt
   // Low and wide enough that the full ring clears the 16:9 chase-camera top edge,
@@ -247,6 +251,7 @@ export const SPACE_LANDMARKS = [
     dir: [offset.x, offset.y, offset.z],
     offset: [offset.x, offset.y, offset.z],
   })),
+  { name: 'Earth', kind: 'near', pos: [EARTH.x, EARTH.y, EARTH.z], dist: 480 },
   { name: 'Moon', kind: 'near', pos: [MOON.x, MOON.y, MOON.z], dist: 320 },
   { name: 'Satellite', kind: 'view', pos: [SAT.x, SAT.y, SAT.z] },
 ];
@@ -271,16 +276,17 @@ const banded = (colors, r) => (c, n, out) => {
 };
 
 // Earth: ocean, smooth sine-field continents (white noise would speckle instead of
-// patching), polar caps.
-function earthFace(r) {
+// patching), polar caps. `patternScale` shrinks the continent pattern so a bigger
+// sphere (the local companion) keeps the backdrop Earth's continent-to-radius ratio.
+function earthFace(r, patternScale = 1) {
   const ocean = new THREE.Color(0x2f5fa8), land = new THREE.Color(0x4d7c4a), ice = new THREE.Color(0xe6edf2);
   return (c, n, out) => {
     out.copy(ocean);
-    const cont = Math.sin(c.x * 0.1 + 1.7) + Math.sin(c.y * 0.13 + 4.2) + Math.sin(c.z * 0.11 + 2.6)
-      + Math.sin((c.x + c.y - c.z) * 0.07);
+    const cont = Math.sin(c.x * patternScale * 0.1 + 1.7) + Math.sin(c.y * patternScale * 0.13 + 4.2)
+      + Math.sin(c.z * patternScale * 0.11 + 2.6) + Math.sin((c.x + c.y - c.z) * patternScale * 0.07);
     if (cont > 1.1) out.lerp(land, 0.85);
     if (Math.abs(c.y) > r * 0.8) out.lerp(ice, 0.8);
-    out.multiplyScalar(0.96 + faceNoise(c.x, c.y, c.z) * 0.08);
+    out.multiplyScalar(0.96 + faceNoise(c.x * patternScale, c.y * patternScale, c.z * patternScale) * 0.08);
   };
 }
 
@@ -363,7 +369,6 @@ function solarSystem() {
   return [
     landmark('mercury', LANDMARKS.mercury, 16, 0, tinted(0x8d8d92, 0.18), { ambient: 0.45 }),
     landmark('venus', LANDMARKS.venus, 24, 1, banded([0xe8dcc0, 0xd9c08a, 0xefe6cc], 24), { ambient: 0.42 }),
-    landmark('earth', LANDMARKS.earth, 55, 2, earthFace(55), { ambient: 0.42 }),
     landmark('mars', LANDMARKS.mars, 28, 1, marsFace(28), { ambient: 0.4 }),
     jupiter(),
     saturn(),
@@ -452,6 +457,14 @@ function moon(rand) {
   return mesh;
 }
 
+// The Moon's companion: same face shading as the backdrop Earth used to wear, on a
+// world-local sphere the pair can share one screen.
+function earthCompanion() {
+  const mesh = landmark('earth', new THREE.Vector3(EARTH.x, EARTH.y, EARTH.z), EARTH.radius, 2,
+    earthFace(EARTH.radius, 55 / EARTH.radius), { ambient: 0.42 });
+  return mesh;
+}
+
 // One jittered rock, instanced; uniform scales only, so tumbling never changes the
 // extent a body's collision radius is measured from.
 function belt(rand) {
@@ -486,6 +499,7 @@ function belt(rand) {
     // Carve the flight channel, keep clear of the moon, and leave the satellite's air alone.
     if (routeClearance(x, y, z) < radius + CHANNEL) continue;
     if (dist(MOON, x, y, z) < MOON.radius + radius + 30) continue;
+    if (dist(EARTH, x, y, z) < EARTH.radius + radius + 40) continue;
     if (dist(SAT, x, y, z) < 26 + radius) continue;
     // Keep rocks apart by 12 units of hull padding (4 hull + up to 7 combined reach)
     // so contact handling never sees interpenetrating spheres or a trapped plane.
@@ -544,6 +558,8 @@ export function createDeepSpace(root) {
 
   const moonMesh = moon(rand);
   root.add(moonMesh);
+  const earthMesh = earthCompanion();
+  root.add(earthMesh);
   const { mesh: beltMesh, items } = belt(rand);
   root.add(beltMesh);
   root.add(satellite());
@@ -554,6 +570,12 @@ export function createDeepSpace(root) {
     extent: moonExtent,
     radius: Math.ceil(moonExtent * 4) / 4,
   }];
+  const earthExtent = maxExtent(earthMesh.geometry);
+  bodies.push({
+    x: EARTH.x, y: EARTH.y, z: EARTH.z,
+    extent: earthExtent,
+    radius: Math.ceil(earthExtent * 4) / 4,
+  });
   for (const it of items) bodies.push({ x: it.pos.x, y: it.pos.y, z: it.pos.z, radius: it.radius, extent: it.extent });
 
   // Tumble only: positions and scales never move, so the collision radii above stay true.

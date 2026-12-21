@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [Unreleased]
+
+### Added
+
+- Earth joins the Moon as a local companion: the pair is the centre of the Deep Space neighbourhood. Earth is the bigger of the two, nudges the plane gently like every other body, and reveals its name as you close in.
+
 ## [0.6.0] - 2026-12-21
 
 ### Added

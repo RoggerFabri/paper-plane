@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SPACE_ROUTE, createDeepSpace } from '../src/deep-space.js';
+import { SPACE_ROUTE, EARTH, createDeepSpace } from '../src/deep-space.js';
 import { FLIGHT } from '../src/flight.js';
 
 // The route is a closed loop: the last point connects back to the first.
@@ -42,13 +42,18 @@ test('route is a wide closed loop inside the flight envelope', () => {
   assert.ok(Math.max(...zs) - Math.min(...zs) > 800);
 });
 
-test('bodies anchor the moon and keep only it plus belt rocks collidable', () => {
+test('bodies anchor the moon and Earth and keep those plus belt rocks collidable', () => {
   const { root, space } = build();
-  const moon = space.bodies.find((b) => b.radius > 50);
+  const moon = space.bodies.find((b) => b.radius > 50 && b.radius < 120);
   assert.ok(moon, 'one big body (the moon) must exist');
   assert.ok(Math.abs(moon.x + 185) < 1 && Math.abs(moon.y - 115) < 1 && Math.abs(moon.z + 640) < 1);
   assert.ok(moon.radius >= 88 && moon.radius <= 95, `moon radius ${moon.radius} ~ 90`);
-  const rocks = space.bodies.filter((b) => b !== moon);
+  // Earth is the Moon's local companion: collidable like the rest, staged beside it.
+  const earth = space.bodies.find((b) => b.radius >= 120);
+  assert.ok(earth, 'the Earth companion must exist');
+  assert.ok(Math.abs(earth.x - EARTH.x) < 1 && Math.abs(earth.y - EARTH.y) < 1 && Math.abs(earth.z - EARTH.z) < 1);
+  assert.ok(earth.radius >= EARTH.radius - 2 && earth.radius <= EARTH.radius + 2, `earth radius ${earth.radius} ~ 150`);
+  const rocks = space.bodies.filter((b) => b !== moon && b !== earth);
   assert.ok(rocks.length >= 25 && rocks.length <= 90, `belt should be sparse: ${rocks.length} rocks`);
   for (const r of rocks) assert.ok(r.radius >= 2 && r.radius <= 12, `rock radius ${r.radius}`);
   // Every collision radius covers the true mesh extent, and stays tight to it.
@@ -95,7 +100,7 @@ test('route legs and ring spots clear every body surface', () => {
   }
 });
 
-test('Earth reads beside the Moon, staged behind it, in the intro framing', () => {
+test('Earth reads beside the Moon without covering it, in the intro framing', () => {
   const { root, space } = build();
   const found = [];
   root.traverse((o) => { if (o.name === 'earth') found.push(o); });
@@ -111,10 +116,10 @@ test('Earth reads beside the Moon, staged behind it, in the intro framing', () =
   const earthR = (Math.asin(earth.geometry.boundingSphere.radius / ev.length()) * 180) / Math.PI;
   // Discs must not fully cover each other: separation beats both radii plus air.
   assert.ok(sep > moonR + earthR + 2, `Earth/Moon separation ${sep.toFixed(1)}° too small (radii ${moonR.toFixed(1)}°+${earthR.toFixed(1)}°)`);
-  assert.ok(ev.length() > mv.length() * 1.5, 'Earth is staged behind the Moon');
-  // Both stay readable from the spawn: inside the 16:9 half-FOVs of a 60° camera.
+  // Both stay readable from the spawn: inside the 16:9 half-FOVs of a 60° camera (~48°
+  // horizontal); 46 keeps the pair beside the Moon, which the local companion must be.
   const toAz = (v) => Math.abs((Math.atan2(v.x, -v.z) * 180) / Math.PI - 11.5); // heading -0.2 looks 11.5° right
-  assert.ok(toAz(mv) < 40 && toAz(ev) < 40, 'Earth and Moon both in the intro frame');
+  assert.ok(toAz(mv) < 46 && toAz(ev) < 46, 'Earth and Moon both in the intro frame');
 });
 
 test('deep space stays inside the G3 budget and the camera far plane', () => {
