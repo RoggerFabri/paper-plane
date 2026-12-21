@@ -317,8 +317,8 @@ export class World {
     // The outermost ring of tiles (1,260+ units away, mostly fogged) gets islands without trees and props.
     const landVariants = (props) => [
       islandGeometry(11, kit, null, { props }), islandGeometry(23, kit, null, { props }), islandGeometry(37, kit, null, { props }), // 0-2: wild
-      islandGeometry(52, kit, { houses: [1, 2], barn: true, fields: 2 }, { props }), // 3: farm
-      islandGeometry(67, kit, { houses: [3, 4], barn: false, fields: 1 }, { props }), // 4: village
+      islandGeometry(52, kit, { houses: [1, 2], barn: true }, { props }), // 3: farm
+      islandGeometry(67, kit, { houses: [3, 4], barn: false }, { props }), // 4: village
       largeIslandGeometry(101, kit, { props }), largeIslandGeometry(202, kit, { props }), largeIslandGeometry(303, kit, { props }), // 5-7: big
     ];
     const near = landVariants(true);

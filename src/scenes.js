@@ -70,7 +70,6 @@ const islands = {
     barn: { wall: 0xa5483a, roof: 0x4e5662 },
     chimney: 0x9a6b57,
     dots: null,
-    crops: [0xe2c85f, 0xb5cf62, 0xa9835a, 0x62a64a],
     smallTree(parts, x, y, z, rand) {
       const h = 0.22 + rand() * 0.16;
       const crown = new THREE.ConeGeometry(0.09 + rand() * 0.05, h, 6);

@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Removed
+
+- Farmland patches from island settlements. At distance the flat crop strips read as a stray texture or flag lying on the hill, not as fields; houses, barns and trees carry the village look on their own.
+
 ### Added
 
 - Phone steering in the browser build: an **Enable tilt** button on the title and pause menus calibrates the phone's gyroscope to the current hold, follows screen orientation, and falls back to touch drag when permission is denied. The packaged TV app keeps the Magic Remote.

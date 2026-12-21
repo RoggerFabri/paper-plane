@@ -1,11 +1,10 @@
 // Island builders for island scenes. A scene's `kit` supplies the colours and the props (trees...); the layout
-// (hills, villages, fields, forests) is the same everywhere. house() is shared with land scenes.
+// (hills, villages, forests) is the same everywhere. house() is shared with land scenes.
 //
 // kit: {
 //   shore, lowland: colours; hillColor(i, seed): colour of hill i (no randomness, so layouts stay put);
 //   hillJitter: how lumpy small-island hills are; hills: { count: [min, max], height: [min, max] world units } on big islands;
 //   walls, roofs: colour lists; barn: { wall, roof }; chimney: colour; dots: colours of gumdrops on roof ridges, or null;
-//   crops: four field colours;
 //   smallTree(parts, x, y, z, rand): a tree on a small island (unit space, about 50 world units per unit);
 //   bigTree(parts, x, y, z, rand): a tree on a big island (unit space, BIG_R / BIG_H world units per unit).
 // }
@@ -72,40 +71,11 @@ export function house(parts, { x, z, angle, w, d, y0, y1, rh, wall, roof, chimne
   }
 }
 
-// A rectangle of farmland draped over the hill: parallel strips of alternating crops, 12 triangles.
-function field(parts, ground, { x, z, angle, a, b, colors }) {
-  const strips = 3, rows = 2;
-  const m = new THREE.Matrix4().makeRotationY(angle).setPosition(x, 0, z);
-  const at = (u, v) => new THREE.Vector3(-a + (2 * a * u) / strips, 0, -b + (2 * b * v) / rows).applyMatrix4(m);
-  // Lift each corner to the highest ground nearby, so the flat quads stay above the faceted hill.
-  const grid = [];
-  for (let j = 0; j <= rows; j++) {
-    for (let i = 0; i <= strips; i++) {
-      const p = at(i, j);
-      let y = ground(p.x, p.z);
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) y = Math.max(y, ground(p.x + dx * 0.03, p.z + dz * 0.03));
-      p.y = y + 0.012;
-      grid.push(p);
-    }
-  }
-  for (let i = 0; i < strips; i++) {
-    const out = [];
-    for (let j = 0; j < rows; j++) {
-      const p00 = grid[j * (strips + 1) + i], p10 = grid[j * (strips + 1) + i + 1];
-      const p01 = grid[(j + 1) * (strips + 1) + i], p11 = grid[(j + 1) * (strips + 1) + i + 1];
-      out.push(p00, p01, p10, p10, p01, p11);
-    }
-    const g = new THREE.BufferGeometry().setFromPoints(out);
-    parts.push(part(g, colors[i % colors.length]));
-  }
-}
-
-const cropColors = (kit, k) => [kit.crops[k], kit.crops[(k + 1) % 4], kit.crops[(k + 2) % 4]];
 const ridgeDots = (kit, rand) => (kit.dots ? [pick(rand, kit.dots), pick(rand, kit.dots)] : null);
 
 // Lays out a farm or village on the hill with its own random stream (so the island itself is unchanged by it).
 // Returns the occupied circles ({ x, z, r }) the trees must keep clear of.
-function settle(parts, ground, seed, { houses, barn, fields }, kit) {
+function settle(parts, ground, seed, { houses, barn }, kit) {
   const rand = rng(seed + 1000);
   const taken = [];
   const rotated = (x, z, angle, hx, hz) => [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz], [0, 0]].map(([lx, lz]) => {
@@ -143,16 +113,10 @@ function settle(parts, ground, seed, { houses, barn, fields }, kit) {
     build(0.07 + rand() * 0.03, 0.05 + rand() * 0.02, 0.035 + rand() * 0.01, 0.03 + rand() * 0.01,
       pick(rand, kit.walls), pick(rand, kit.roofs), rand() < 0.65 ? (rand() < 0.5 ? 1 : -1) : 0);
   }
-  for (let i = 0; i < fields; i++) {
-    const a = 0.09 + rand() * 0.03, b = 0.07 + rand() * 0.03;
-    const s = spot(a, b, 1);
-    if (!s) continue;
-    field(parts, ground, { x: s.x, z: s.z, angle: s.angle, a, b, colors: cropColors(kit, Math.floor(rand() * 4)) });
-  }
   return taken;
 }
 
-// A small island: shore ring, one hill, trees. `settlement` ({ houses: [min, max], barn, fields }) adds a farm or
+// A small island: shore ring, one hill, trees. `settlement` ({ houses: [min, max], barn }) adds a farm or
 // village; omitted, a wild one with only trees. props: false leaves out the trees (for far away; same layout otherwise).
 export function islandGeometry(seed, kit, settlement = null, { props = true } = {}) {
   const rand = rng(seed);
@@ -217,7 +181,7 @@ function coastDisc(radius, shape, yBottom, yTop, rand) {
   return jitter(g, 0.015, rand);
 }
 
-// A big island: shore rim, lowland, rolling hills, 1-2 villages with fields, forests in clusters.
+// A big island: shore rim, lowland, rolling hills, 1-2 villages, forests in clusters.
 // props: false leaves out the forests (for far away; same layout otherwise).
 export function largeIslandGeometry(seed, kit, { props = true } = {}) {
   const rand = rng(seed);
@@ -248,7 +212,7 @@ export function largeIslandGeometry(seed, kit, { props = true } = {}) {
   const taken = [];
   const free = (x, z, r) => !taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r);
 
-  // Villages on the flat lowland, each with fields around it.
+  // Villages on the flat lowland.
   const villages = 1 + Math.floor(rand() * 2);
   for (let v = 0; v < villages; v++) {
     let centre = null;
@@ -273,15 +237,6 @@ export function largeIslandGeometry(seed, kit, { props = true } = {}) {
         });
         break;
       }
-    }
-    const fields = 2 + Math.floor(rand() * 2);
-    for (let i = 0; i < fields; i++) {
-      const a = rand() * Math.PI * 2, d = 0.1 + rand() * 0.06;
-      const x = centre.x + Math.cos(a) * d, z = centre.z + Math.sin(a) * d;
-      const fa = (8 + rand() * 6) / BIG_R, fb = (6 + rand() * 4) / BIG_R;
-      if (!onLand(x, z) || onHill(x, z) > LOWLAND || !free(x, z, Math.hypot(fa, fb))) continue;
-      taken.push({ x, z, r: Math.hypot(fa, fb) });
-      field(parts, ground, { x, z, angle: rand() * Math.PI * 2, a: fa, b: fb, colors: cropColors(kit, Math.floor(rand() * 4)) });
     }
   }
 
