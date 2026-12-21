@@ -19,7 +19,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@eslint/js": "^10.0.1",
     "@webos-tools/cli": "^3.2.6",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
