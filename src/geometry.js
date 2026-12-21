@@ -92,18 +92,43 @@ export function solid(faces, centre, matrix, color) {
   return part(g, color);
 }
 
-// Puffs of jittered icosahedra; `colors` are picked per puff. detail 1 is 80 triangles a puff, detail 0 (for far
-// clouds) 20; the puffs' sizes, places and colours are the same at both details.
+// Puffs of jittered icosahedra arranged as a cumulus: a domed middle, a level base line,
+// and a baked top-lit gradient so the flat facets still read as volume. `colors` are picked
+// per puff. detail 1 is 80 triangles a puff, detail 0 (for far clouds) 20; each puff draws
+// from its own random stream so both details agree on sizes, places and colours.
 export function cloudGeometry(seed, { colors, puffs: [min, max] }, detail = 1) {
   const rand = rng(seed);
-  const lumps = rng(seed + 1);
   const parts = [];
   const puffs = min + Math.floor(rand() * (max - min + 1));
   for (let i = 0; i < puffs; i++) {
-    const r = 0.45 + rand() * 0.55;
+    const u = puffs > 1 ? i / (puffs - 1) : 0.5;
+    const bulge = Math.sin(Math.PI * u);
+    const r = (0.5 + 0.5 * bulge) * (0.55 + rand() * 0.45);
     const g = new THREE.IcosahedronGeometry(r, detail);
-    g.translate((rand() - 0.5) * 3, (rand() - 0.3) * 0.5, (rand() - 0.5) * 1.6);
-    parts.push(part(jitter(g, 0.08, lumps), colors.length > 1 ? pick(rand, colors) : colors[0]));
+    // y at 55% of the radius keeps every puff's base near one line while the
+    // bulge domes the middle up; x walks across the cluster.
+    g.translate((u - 0.5) * 3.4 + (rand() - 0.5) * 0.7, 0.55 * r + 0.25 * bulge, (rand() - 0.5) * 1.1);
+    parts.push(part(jitter(g, 0.08, rng(seed + 1 + i * 7919)), colors.length > 1 ? pick(rand, colors) : colors[0]));
+  }
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const p of parts) {
+    const pos = p.attributes.position;
+    for (let v = 0; v < pos.count; v++) {
+      const y = pos.getY(v);
+      if (y < lo) lo = y;
+      if (y > hi) hi = y;
+    }
+  }
+  const span = hi - lo || 1;
+  for (const p of parts) {
+    const pos = p.attributes.position;
+    const col = p.getAttribute('color');
+    const c = new THREE.Color(col.getX(0), col.getY(0), col.getZ(0));
+    for (let v = 0; v < pos.count; v++) {
+      const s = 0.78 + 0.22 * ((pos.getY(v) - lo) / span);
+      col.setXYZ(v, c.r * s, c.g * s, c.b * s);
+    }
   }
   return mergeGeometries(parts);
 }

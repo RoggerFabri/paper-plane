@@ -259,8 +259,8 @@ export class World {
     this.cloudMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0xffffff });
     this.clouds = new TiledProps(this.root, {
       tileSize: 380, radius: 3, salt: 2, material: this.cloudMaterial,
-      variants: [3, 17, 29].map((seed) => cloudGeometry(seed, def.clouds)),
-      far: { variants: [3, 17, 29].map((seed) => cloudGeometry(seed, def.clouds, 0)), ring: 3 },
+      variants: [3, 17, 29, 41, 53, 67].map((seed) => cloudGeometry(seed, def.clouds)),
+      far: { variants: [3, 17, 29, 41, 53, 67].map((seed) => cloudGeometry(seed, def.clouds, 0)), ring: 3 },
       place(rand, x0, z0, size) {
         const items = [];
         const n = 1 + Math.floor(rand() * 3);
