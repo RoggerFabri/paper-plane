@@ -48,7 +48,9 @@ test('budget counts indexed and unindexed geometry, active instances and visible
   }
 });
 
-for (const [id, def] of Object.entries(SCENES)) {
+// Terrain scenes only: Deep Space has no day-night look to sample, and its budget is pinned in
+// deep-space-world.test.js (no clock involved there).
+for (const [id, def] of Object.entries(SCENES).filter(([, sceneDef]) => sceneDef.looks)) {
   test(`${id}: generated world stays within the reference triangle and mesh budgets`, () => {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.5, 2600);

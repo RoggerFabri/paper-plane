@@ -23,7 +23,8 @@ test('settingPhase puts the setting sun at the requested height', () => {
   }
 });
 
-for (const [id, { looks }] of Object.entries(SCENES)) {
+// Only the terrain scenes have sky looks; Deep Space has none (its view is fixed).
+for (const [id, { looks }] of Object.entries(SCENES).filter(([, def]) => def.looks)) {
   test(`${id}: looks blend, stars fade with the sun, full sun light at midday`, () => {
     const look = createLook();
     if (id === 'islands') assert.equal(sampleLook(-0.9, look, looks).stars, 1);
@@ -103,6 +104,19 @@ test('a fixed mode jumps to its hour, refreshes the sky at once, and never advan
   step(world, 600);
   assert.equal(world.phase, 0.75);
   assert.ok(world.time.value > t, 'the clock froze instead of just the day-night phase');
+});
+
+test('Deep Space has one fixed mode: stored ids and day overrides fall back to it, and the phase never moves', () => {
+  // What a launch from the old Islands Night (or a custom ?day) does: reject both, land on the preset.
+  assert.deepEqual(launchClock(SCENES.space, 'night', 45, undefined), { modeId: 'space', dayLength: Infinity, phase: 0.75 });
+  assert.equal(nextTimeMode(SCENES.space, 'space').id, 'space');
+  const world = new World(new THREE.Scene(), SCENES.space, { dayLength: Infinity, phase: 0.75 });
+  step(world, 600);
+  assert.equal(world.phase, 0.75);
+  // The fixed light keeps the plane fully lit; only the clock's phase is frozen, not the world's time.
+  assert.equal(world.daylight, 1);
+  assert.ok(world.time.value > 600 - 1);
+  world.dispose();
 });
 
 test('Candy never advances: a live world stays frozen at its preset hour through updates and cycling', () => {

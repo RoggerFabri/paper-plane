@@ -17,13 +17,14 @@ Built with three.js, bundled into a single classic script by esbuild and package
 ## Features
 
 - Magic Remote motion controls: roll to bank and turn, tip up or down to climb or dive, wheel for speed, OK to re-centre, Back to pause. Up/Down can be inverted from the menu.
-- Two scenes, picked from the menu and remembered:
+- Three scenes, picked from the menu and remembered:
   - Islands: fly through golden rings over villages, forests, fields and open water. Light ripples across the waves as cloud shadows drift over the islands and sea. White surf breaks along the beaches in turquoise shallows. Look for colourful sailboats, fishing boats with fading wakes and seagulls circling the boats and coastal villages.
   - Candy Kingdom: glide over soda lakes and gingerbread villages with spinning pinwheel windmills. Look for cherry-topped soft-serve peaks, giant gummy bears on high ground, candy castles on the flats and hot-air balloons below the daytime rainbow. The forests mix swaying lollipops, cotton-candy trees, ice-cream cones, gumdrops and candy canes. Fly a pink plane with a rainbow trail through donut rings that burst into sprinkle confetti.
+  - Deep Space: a stylized solar system — a Sun and all eight planets as recognizable distant landmarks (scale deliberately compressed, not scientifically to scale), a Moon to fly around close to Earth, a loose asteroid belt with open lanes between Mars and Jupiter and a rare satellite, all under the Milky Way. Pale ice-blue gates trace a fixed route through the neighbourhood, behind a darker plane with a white-blue trail. Nothing crashes: planets and rocks just nudge the plane gently aside.
 - Small flocks of birds (Islands) or butterflies (Candy Kingdom).
-- Choose **Time** on the title or pause menu. Islands has a 10- or 30-minute day–night cycle or fixed sunset, noon or night. Candy Kingdom has fixed noon and sunset only. Each scene remembers its own choice.
-- Generative music (calm pads and bells on Islands, a music-box arpeggio in the Candy Kingdom), speed-following wind, and a chime or a bubbly pop for each ring (Web Audio, no files). Music and sounds can be switched off.
-- Terrain avoidance: the plane climbs over land ahead and slides around giant candy canes in Candy Kingdom.
+- Choose **Time** on the title or pause menu. Islands has a 10- or 30-minute day–night cycle or fixed sunset, noon or night. Candy Kingdom has fixed noon and sunset only. Each scene remembers its own choice. Deep Space has a single fixed view, so it has no Time button.
+- Generative music (calm pads and bells on Islands and Deep Space, a music-box arpeggio in the Candy Kingdom), speed-following wind, and a chime or a bubbly pop for each ring (Web Audio, no files). Music and sounds can be switched off.
+- Terrain avoidance: the plane climbs over land ahead and slides around giant candy canes in Candy Kingdom. In Deep Space there is nothing to avoid but the bodies themselves, which nudge the plane aside without a crash, a reset or a camera shake.
 - Mouse or arrow keys work in a desktop browser.
 - Phone steering in the browser: **Enable tilt** on the title or pause menu calibrates the phone's gyroscope to however you hold it, handles screen orientation, and falls back to touch drag when permission is denied. The TV keeps the Magic Remote.
 
@@ -40,9 +41,9 @@ npm test            # node --test tests/
 npm run serve       # build and serve dist/ on http://localhost:5173 (add ?debug for fps and draw calls)
 ```
 
-Testing helpers in the browser: `?scene=islands|candy` picks the scene and `?aa=0` turns antialiasing off. In Islands, `?day=<seconds>` sets the day length and `?phase=<0..1>` sets the starting time (0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight). In Candy Kingdom, `?phase=0.25` selects noon and `?phase=0.49` selects sunset.
+Testing helpers in the browser: `?scene=islands|candy|space` picks the scene and `?aa=0` turns antialiasing off. In Islands, `?day=<seconds>` sets the day length and `?phase=<0..1>` sets the starting time (0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight). In Candy Kingdom, `?phase=0.25` selects noon and `?phase=0.49` selects sunset. Deep Space rejects the day override and only accepts `?phase=0.75`, its single fixed view.
 
-A scene is one entry in src/scenes.js: its sky colours through the day, either an island kit and layout (islands on open water, built in src/landscape.js) or a ground (height, colour, props and their placement: continuous land with lakes, drawn by src/landmass.js), plus clouds, mountains, ring style, trail, plane colours, creatures and sound style. Far-away tiles draw fewer props and lower-detail clouds to save triangles on the TV.
+A scene is one entry in src/scenes.js: its sky colours through the day, either an island kit and layout (islands on open water, built in src/landscape.js) or a ground (height, colour, props and their placement: continuous land with lakes, drawn by src/landmass.js), or Deep Space (`space: true` — no sky, terrain or weather: src/deep-space.js builds the backdrop and bodies, the rings trace a route, and the plane enters at the scene's spawn), plus clouds, mountains, ring style, trail, plane colours, creatures and sound style. Far-away tiles draw fewer props and lower-detail clouds to save triangles on the TV.
 
 ## Deploy to the TV
 

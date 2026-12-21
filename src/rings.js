@@ -1,6 +1,11 @@
 // Rings laid out ahead of the player: fly through the bright one; the dim ones show what comes next.
-// The scene sets their look (golden rings, donuts...) through setStyle.
+// The scene sets their look (golden rings, donuts...) through setStyle. A style may also carry a
+// `route`: a fixed closed circuit of [x, y, z] points the rings sit on, each ring facing the local
+// path direction (Deep Space lays its course out this way; other scenes keep the random layout).
 import * as THREE from 'three';
+
+const Z_AXIS = new THREE.Vector3(0, 0, 1); // the torus hole axis, before a ring is aimed
+const MIN_FIRST_GAP = 50; // a route ring closer than this to the plane would be an instant hit
 
 const RADIUS = 7;
 const AHEAD = 3;
@@ -10,24 +15,28 @@ const SPRINKLES = [0xff4f86, 0xff8a3d, 0xffcc33, 0x5fcf6f, 0x4fb8ff, 0xb57bff, 0
 
 export class Rings {
   // groundHeight(x, z): world height of the land there (-Infinity over water), so rings never sit inside a hill.
-  // style: { geometry(), target, next, confetti } from the scene (see scenes.js); the ring's radius is RADIUS.
+  // style: { geometry(), target, next, confetti, route? } from the scene (see scenes.js); the ring's radius is RADIUS.
   constructor(scene, style, groundHeight = () => -Infinity) {
     this.scene = scene;
     this.groundHeight = groundHeight;
     this.list = [];
     this.bursts = [];
     this.sprinkles = [];
+    this.route = null;
+    this.routeIndex = 0;
     this.last = new THREE.Vector3();
     this.lastHeading = 0;
     this.setStyle(style);
   }
 
   // Swaps the ring look; call reset() afterwards to lay out new rings.
-  setStyle({ geometry, target, next, confetti }) {
+  setStyle({ geometry, target, next, confetti, route }) {
     this.geo?.dispose();
     this.target?.dispose();
     this.next?.dispose();
     this.confetti = confetti;
+    this.route = route && route.length > 1 ? route : null;
+    this.routeIndex = 0;
     this.geo = geometry();
     this.target = new THREE.MeshLambertMaterial({ flatShading: true, ...target });
     this.next = new THREE.MeshLambertMaterial({ flatShading: true, ...next });
@@ -42,22 +51,51 @@ export class Rings {
     this.sprinkles = [];
     this.last.set(flight.x, flight.y, flight.z);
     this.lastHeading = flight.heading;
+    if (this.route) this.anchorRoute(flight);
     for (let i = 0; i < AHEAD; i++) this.spawn(i === 0 ? 110 : null);
   }
 
+  // Anchors the circuit to the plane: the nearest route point comes first, so a reset far
+  // from the initial start picks up the course where the plane is instead of at the beginning.
+  anchorRoute(flight) {
+    const n = this.route.length;
+    const distSq = (i) => {
+      const [x, y, z] = this.route[i];
+      return (x - flight.x) ** 2 + (y - flight.y) ** 2 + (z - flight.z) ** 2;
+    };
+    let best = 0;
+    for (let i = 1; i < n; i++) if (distSq(i) < distSq(best)) best = i;
+    // Keep the first ring within reach: skip points the plane is already sitting on.
+    for (let k = 0; k < n && distSq(best) < MIN_FIRST_GAP ** 2; k++) best = (best + 1) % n;
+    this.routeIndex = best;
+  }
+
   spawn(distance = null) {
-    const heading = this.lastHeading + (distance ? 0 : (Math.random() - 0.5) * 1.6);
-    const d = distance ?? 140 + Math.random() * 90;
-    const x = this.last.x - Math.sin(heading) * d;
-    const z = this.last.z - Math.cos(heading) * d;
-    const y = Math.max(22, this.groundHeight(x, z) + 18, Math.min(190, this.last.y + (distance ? 0 : (Math.random() - 0.5) * 70)));
     const ring = new THREE.Mesh(this.geo, this.next);
-    ring.position.set(x, y, z);
-    ring.rotation.y = heading;
+    if (this.route) {
+      // Fixed circuit: the ring sits on the next route point, its plane across the local path.
+      const i = this.routeIndex % this.route.length;
+      const [x, y, z] = this.route[i];
+      const [px, py, pz] = this.route[(i + 1) % this.route.length];
+      this.routeIndex = i + 1;
+      ring.position.set(x, y, z);
+      const dx = px - x, dy = py - y, dz = pz - z;
+      const len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+      // The torus is symmetric about its axis, so only the aim matters, not the roll.
+      ring.quaternion.setFromUnitVectors(Z_AXIS, { x: dx / len, y: dy / len, z: dz / len });
+    } else {
+      const heading = this.lastHeading + (distance ? 0 : (Math.random() - 0.5) * 1.6);
+      const d = distance ?? 140 + Math.random() * 90;
+      const x = this.last.x - Math.sin(heading) * d;
+      const z = this.last.z - Math.cos(heading) * d;
+      const y = Math.max(22, this.groundHeight(x, z) + 18, Math.min(190, this.last.y + (distance ? 0 : (Math.random() - 0.5) * 70)));
+      ring.position.set(x, y, z);
+      ring.rotation.y = heading;
+      this.lastHeading = heading;
+    }
     this.scene.add(ring);
     this.list.push(ring);
     this.last.copy(ring.position);
-    this.lastHeading = heading;
   }
 
   get current() { return this.list[0]; }

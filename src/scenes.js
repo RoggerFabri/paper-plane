@@ -13,9 +13,16 @@
 //               place(rand, x0, z0, size, height): items for one tile, each drawn up to `ring` tiles away },
 //     spire: { build(seed, variant): unit-height geometry; radiusAt(k): its radius at height fraction k, in units of
 //            the instance's x scale (the plane is pushed out of it); scale(rand): instance scale; minScale },
+//   or Deep Space (space: true): a fixed neighbourhood of planets, a moon and an asteroid belt — no sky,
+//          water, terrain or weather. World puts one fixed light over src/deep-space.js's backdrop and
+//          bodies; gates trace rings.route (a SPACE_ROUTE-style [[x, y, z], ...]) and the Time menu is
+//          hidden there (times holds the single fixed preset).
+//   spawn: { x, y, z, heading }: where the plane enters the scene (Deep Space only; the other scenes keep
+//          flying on from wherever the last one left off);
 //   clouds: { colors, puffs: [min, max] }, mountains: { far: [top, bottom], near: [top, bottom] },
-//   rings: { geometry(), target, next }: ring mesh and material settings for the ring to fly through and the ones after;
-//   trail: 'contrails' or 'rainbow'; plane: { faces: [left wing, right wing, keel], emissive } (see plane.js);
+//   rings: { geometry(), target, next, route? }: ring mesh and material settings for the ring to fly through
+//          and the ones after; route lays them along a fixed path instead of ahead of the plane;
+//   trail: 'contrails' or 'rainbow', trailColor: contrail tint (default white); plane: { faces: [left wing, right wing, keel], emissive } (see plane.js);
 //   creatures: 'birds' or 'butterflies' (see birds.js); sound: 'calm' or 'musicbox' (see audio.js); balloons: true for candy hot-air balloons (see balloons.js);
 //   boats: true for fishing boats on the water (see boats.js).
 // }
@@ -27,6 +34,7 @@ import { rng, pick, part, glowing } from './geometry.js';
 import { BIG_R, BIG_H, house } from './landscape.js';
 import { noise2, fbm, ridged, smoothstep } from './noise.js';
 import { millTower, millRotor, softServe } from './sweets.js';
+import { SPACE_ROUTE } from './deep-space.js';
 
 // ---------------------------------------------------------------- islands: golden-hour sea with farms and pines
 
@@ -603,5 +611,40 @@ const candy = {
   boats: false,
 };
 
-export const SCENES = { islands, candy };
-export const SCENE_ORDER = ['islands', 'candy'];
+// ---------------------------------------------------------------- deep space: fixed planets, one moon, an asteroid belt
+
+// The plane enters 140 units before the first route waypoint, facing the second, so the gates and the
+// neighbourhood run ahead of it instead of behind.
+const [routeX, routeY, routeZ] = SPACE_ROUTE[0];
+const legX = SPACE_ROUTE[1][0] - routeX;
+const legZ = SPACE_ROUTE[1][2] - routeZ;
+const legLen = Math.hypot(legX, legZ) || 1;
+const SPACE_SPAWN = {
+  x: routeX - (legX / legLen) * 140,
+  y: routeY,
+  z: routeZ - (legZ / legLen) * 140,
+  heading: Math.atan2(-legX, -legZ),
+};
+
+const space = {
+  name: 'Deep Space',
+  // The one fixed view: no clock to run, so the Time button stays hidden (see main.js).
+  times: [{ id: 'space', label: 'Deep Space', dayLength: Infinity, phase: 0.75 }],
+  space: true,
+  spawn: SPACE_SPAWN,
+  rings: {
+    geometry: () => new THREE.TorusGeometry(7, 0.45, 8, 32),
+    target: { color: 0xd8ecff, emissive: 0x9fc9ff, emissiveIntensity: 0.6 },
+    next: { color: 0x9fc0e0, emissive: 0x7ba6d8, emissiveIntensity: 0.25, transparent: true, opacity: 0.45 },
+    confetti: false,
+    route: SPACE_ROUTE,
+  },
+  trail: 'contrails',
+  trailColor: 0xcfe2ff,
+  // A darker plane that still reads against the dark: cool grey-blue faces with a faint blue lift.
+  plane: { faces: [0x8298b2, 0x6e85a0, 0x587089], emissive: 0x3d5570 },
+  sound: 'calm',
+};
+
+export const SCENES = { islands, candy, space };
+export const SCENE_ORDER = ['islands', 'candy', 'space'];

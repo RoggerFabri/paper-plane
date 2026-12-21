@@ -1,9 +1,11 @@
 // The world of one scene: gradient sky with sun and moon, wave-animated water, distant mountain bands, stars and
 // shooting stars, clouds, and either endless islands on tiles (island scenes) or continuous land with lakes
-// and props on tiles (land scenes), all following the player.
+// and props on tiles (land scenes), all following the player. Deep Space is the exception (def.space): no
+// sky, water or terrain at all — one fixed light over the art's backdrop and bodies (see buildSpace).
 // Budget from the G3 probe: ~1,000 draw calls and ~80k triangles hold 60 fps; this stays well under.
 import * as THREE from 'three';
 import { createLook, sampleLook, sunDirection, settingPhase } from './daynight.js';
+import { createDeepSpace } from './deep-space.js';
 import { ShootingStars } from './meteors.js';
 import { heightField, sampleField } from './terrain.js';
 import { rng, hash2, cloudGeometry } from './geometry.js';
@@ -206,7 +208,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export class World {
   // def: a scene from scenes.js. dayLength: seconds for a full day; phase: time of day in [0, 1)
-  // (0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight).
+  // (0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight). A def with space: true (Deep Space) skips the
+  // sky, terrain and weather entirely; see buildSpace.
   constructor(scene, def, { dayLength = 600, phase = settingPhase(0.2) } = {}) {
     this.scene = scene;
     this.def = def;
@@ -221,6 +224,10 @@ export class World {
     this.moonDir = new THREE.Vector3();
     this.daylight = 1;
     scene.background = new THREE.Color();
+    if (def.space) {
+      this.buildSpace();
+      return;
+    }
     scene.fog = new THREE.Fog(0xffffff, 350, 1500);
 
     this.hemi = new THREE.HemisphereLight();
@@ -302,6 +309,22 @@ export class World {
       },
     });
     this.applyTimeOfDay();
+  }
+
+  // Deep Space: the art's backdrop and bodies under one fixed light. No fog, no sky dome, no water, no
+  // terrain, no weather and no clock: daylight stays 1 and the phase never moves. The backdrop itself
+  // follows the camera in update(); the bodies keep their world coordinates.
+  buildSpace() {
+    this.scene.background.set(0x040614);
+    // The scene is shared between worlds: a terrain world's fog would still hang over the
+    // plane and the gates after a switch, so the space path clears it explicitly.
+    this.scene.fog = null;
+    this.space = createDeepSpace(this.root);
+    this.hemi = new THREE.HemisphereLight(0x8ea6cf, 0x1b2334, 0.9);
+    this.sun = new THREE.DirectionalLight(0xe8efff, 1.6);
+    // A directional light aims from its position at its target's, so both stay put for ever.
+    this.sun.position.set(170, 260, 120);
+    this.root.add(this.hemi, this.sun, this.sun.target);
   }
 
   // Land scene: the following terrain mesh, plus props on tiles standing on it.
@@ -386,8 +409,9 @@ export class World {
   }
 
   // Height of the land (world y) at (x, z): the terrain (land scenes) and the islands or props placed around the
-  // player; -Infinity over open water in island scenes.
+  // player; -Infinity over open water in island scenes and everywhere in Deep Space.
   groundHeight(x, z) {
+    if (this.space) return -Infinity;
     let best = this.landmass ? this.landmass.height(x, z) : -Infinity;
     for (const it of this.land.items) {
       const field = this.fields[it.variant];
@@ -482,6 +506,12 @@ export class World {
 
   update(dt, camera, focus) {
     this.time.value += dt;
+    if (this.space) {
+      // The backdrop follows the camera's translation only, so stars and far planets read as at infinity.
+      this.space.backdrop.position.copy(camera.position);
+      this.space.update(this.time.value);
+      return;
+    }
     this.phase = (this.phase + dt / this.dayLength) % 1;
     // The look changes slowly; ten updates a second are enough.
     this.lookAge = (this.lookAge ?? Infinity) + dt;

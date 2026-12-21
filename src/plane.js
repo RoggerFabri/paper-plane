@@ -1,4 +1,5 @@
-// The folded paper plane and its trail: two white wing-tip contrails, or a rainbow ribbon (per scene).
+// The folded paper plane and its trail: two wing-tip contrails (tinted per scene, white by default),
+// or a rainbow ribbon.
 import * as THREE from 'three';
 
 const NOSE = [0, 0, -2.2];
@@ -33,19 +34,19 @@ export function paintPlane(mesh, { faces, emissive }) {
 }
 
 // kind: 'contrails' or 'rainbow'. Both have update(planeMesh), reset() and dispose().
-export function createTrails(scene, kind) {
-  return kind === 'rainbow' ? new RainbowTrail(scene) : new Contrails(scene);
+export function createTrails(scene, kind, color = 0xffffff) {
+  return kind === 'rainbow' ? new RainbowTrail(scene) : new Contrails(scene, 60, color);
 }
 
 class Contrails {
-  constructor(scene, points = 60) {
+  constructor(scene, points = 60, color = 0xffffff) {
     this.scene = scene;
     this.points = points;
     this.tips = [new THREE.Vector3(...LEFT), new THREE.Vector3(...RIGHT)];
     this.lines = this.tips.map(() => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(points * 3), 3));
-      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55 }));
       line.frustumCulled = false;
       scene.add(line);
       return line;

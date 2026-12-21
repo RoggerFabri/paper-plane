@@ -12,6 +12,7 @@ import { Rings } from './rings.js';
 import { waterHeight } from './water.js';
 import { Input } from './input.js';
 import { FLIGHT, createFlightState, stepFlight } from './flight.js';
+import { nudgeOffSpaceBodies } from './space-flight.js';
 import { SoundScape } from './audio.js';
 
 const launch = JSON.parse(window.webOSSystem?.launchParams || window.PalmSystem?.launchParams || '{}');
@@ -63,7 +64,8 @@ const sceneClocks = new Map();
 const clock = launchClock(SCENES[sceneId], localStorage.getItem(timeKey(sceneId)), dayParam, phaseParam == null ? undefined : Number(phaseParam));
 let timeModeId = clock.modeId;
 let world = new World(scene, SCENES[sceneId], { dayLength: clock.dayLength, phase: clock.phase });
-let birds = new Birds(scene, SCENES[sceneId].creatures);
+// Deep Space has no creatures; only the terrain scenes do.
+let birds = SCENES[sceneId].creatures ? new Birds(scene, SCENES[sceneId].creatures) : null;
 let balloons = SCENES[sceneId].balloons ? new Balloons(scene) : null;
 // Boats keep off land: in island scenes groundHeight is -Infinity over open water.
 const onLand = (x, z) => world.groundHeight(x, z) > 0;
@@ -79,7 +81,7 @@ const shadow = new THREE.Mesh(
 );
 shadow.rotation.x = -Math.PI / 2;
 scene.add(shadow);
-let trails = createTrails(scene, SCENES[sceneId].trail);
+let trails = createTrails(scene, SCENES[sceneId].trail, SCENES[sceneId].trailColor);
 const rings = new Rings(scene, SCENES[sceneId].rings, (x, z) => world.groundHeight(x, z));
 const input = new Input({ invertPitch: localStorage.getItem('invertPitch') === '1' });
 input.motion.start();
@@ -91,6 +93,14 @@ addEventListener('mousedown', () => sound.start());
 addEventListener('keydown', () => sound.start());
 
 const flight = createFlightState();
+// Deep Space's neighbourhood sits at fixed world coordinates, so entering it (at launch or from the menu)
+// drops the plane at the scene's spawn instead of carrying the previous world's position across. Scenes
+// without a spawn keep flying on from wherever they were, as before.
+function spawnFlight() {
+  const spawn = SCENES[sceneId].spawn;
+  if (spawn) Object.assign(flight, spawn, { pitch: 0, bank: 0, speed: 32 });
+}
+spawnFlight();
 const AUTOPILOT = { bank: 0.22, pitch: 0, throttle: 0.35 };
 let state = 'title';
 
@@ -114,10 +124,10 @@ function nextScene(button) {
   world = new World(scene, SCENES[sceneId], { dayLength: landed.dayLength, phase: landed.phase });
   rings.setStyle(SCENES[sceneId].rings);
   trails.dispose();
-  trails = createTrails(scene, SCENES[sceneId].trail);
+  trails = createTrails(scene, SCENES[sceneId].trail, SCENES[sceneId].trailColor);
   paintPlane(plane, SCENES[sceneId].plane);
-  birds.dispose();
-  birds = new Birds(scene, SCENES[sceneId].creatures);
+  birds?.dispose();
+  birds = SCENES[sceneId].creatures ? new Birds(scene, SCENES[sceneId].creatures) : null;
   balloons?.dispose();
   balloons = SCENES[sceneId].balloons ? new Balloons(scene) : null;
   boats?.dispose();
@@ -125,10 +135,17 @@ function nextScene(button) {
   gulls?.dispose();
   gulls = boats ? new Gulls(scene, boats, world.land) : null;
   sound.setStyle(SCENES[sceneId].sound);
+  spawnFlight();
+  // The neighbourhood is far from wherever the old world left the plane: snap the chase camera
+  // onto the spawn instead of letting it lerp back across the map. Terrain scenes keep their
+  // old behaviour. (At launch the spawn runs before the camera's scratch vars exist; placeCamera(0)
+  // runs there anyway once they do.)
+  if (world.space) placeCamera(0);
   if (state !== 'title') rings.reset(flight);
   button.textContent = sceneLabel();
-  // The Time button shows the new scene's modes right away; the menu is not rebuilt, so focus stays put.
-  if (timeButton) timeButton.textContent = timeLabel();
+  // The Time button shows the new scene's modes right away (or steps aside in Deep Space); the menu is
+  // not rebuilt, so focus stays put.
+  syncTimeButton();
   report('scene', { scene: sceneId });
 }
 // Cycles the current scene's time modes on the live world; fixed modes jump straight to their hour.
@@ -156,16 +173,18 @@ function exitApp() {
   if (window.webOS?.platformBack) window.webOS.platformBack();
   else window.close();
 }
+// Deep Space has a single fixed time, so its menu has no Time button at all.
+const timeRow = () => (hasTimeModes() ? [[timeLabel(), nextTime]] : []);
 const MENUS = {
   title: () => ({
     title: 'Paper Plane',
     subtitle: 'Fly anywhere. The rings are there if you feel like it.',
-    buttons: [['Fly', start], ...tiltButton(), [sceneLabel(), nextScene], [timeLabel(), nextTime], [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds]],
+    buttons: [['Fly', start], ...tiltButton(), [sceneLabel(), nextScene], ...timeRow(), [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds]],
   }),
   pause: () => ({
     title: 'Paused',
     subtitle: '',
-    buttons: [['Resume', resume], ...tiltButton(), [sceneLabel(), nextScene], [timeLabel(), nextTime], [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds], ['Quit', exitApp]],
+    buttons: [['Resume', resume], ...tiltButton(), [sceneLabel(), nextScene], ...timeRow(), [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds], ['Quit', exitApp]],
   }),
 };
 
@@ -177,7 +196,29 @@ function setCursorHidden(hidden) {
 }
 
 // The Time button of the open menu, so a scene switch can relabel it without rebuilding the menu.
+// Deep Space has one fixed time: there the button is taken out of the menu (and if it had the focus, the
+// pitch button takes it) and put back before the pitch button when a terrain scene returns.
 let timeButton = null;
+let pitchButton = null;
+const hasTimeModes = () => {
+  const times = SCENES[sceneId].times;
+  return !times || times.length > 1;
+};
+function syncTimeButton() {
+  if (hasTimeModes()) {
+    if (!timeButton) {
+      timeButton = document.createElement('button');
+      timeButton.addEventListener('click', () => nextTime(timeButton));
+      $('buttons').insertBefore(timeButton, pitchButton);
+    }
+    timeButton.textContent = timeLabel();
+  } else if (timeButton) {
+    const focused = document.activeElement === timeButton;
+    timeButton.remove();
+    timeButton = null;
+    if (focused) pitchButton.focus();
+  }
+}
 
 function showMenu(name) {
   setCursorHidden(false);
@@ -185,11 +226,14 @@ function showMenu(name) {
   $('title').textContent = m.title;
   $('subtitle').textContent = m.subtitle;
   $('help').textContent = HELP;
+  timeButton = null;
+  pitchButton = null;
   const box = $('buttons');
   box.replaceChildren(...m.buttons.map(([label, fn]) => {
     const b = document.createElement('button');
     b.textContent = label;
     if (fn === nextTime) timeButton = b;
+    if (fn === togglePitch) pitchButton = b;
     b.addEventListener('click', () => fn(b));
     return b;
   }));
@@ -326,41 +370,48 @@ function frame(now) {
   last = now;
   input.update(now);
   if (state !== 'pause') {
-    stepFlight(flight, state === 'play' ? input : AUTOPILOT, dt, world.terrainAhead(flight, terrain));
+    // Deep Space has no terrain to avoid: the shared step runs bare, then the bodies nudge the plane off.
+    stepFlight(flight, state === 'play' ? input : AUTOPILOT, dt, world.space ? null : world.terrainAhead(flight, terrain));
     world.pushOutOfSpires(flight);
+    if (world.space) nudgeOffSpaceBodies(flight, world.space.bodies, dt);
   }
   plane.position.set(flight.x, flight.y, flight.z);
   plane.rotation.set(flight.pitch, flight.heading, -flight.bank, 'YXZ');
-  const groundAt = (x, z) => {
-    const g = world.groundHeight(x, z);
-    return g > -Infinity ? g : 0;
-  };
-  const alt = flight.y - groundAt(flight.x, flight.z);
-  shadow.visible = alt < 26;
-  shadow.scale.setScalar(0.6 + alt / 45);
-  // Over land the disc clears the highest point under its footprint (facets rise above
-  // a single sample); over water it rides the wave, whose crests run ~2.6 units high.
-  let surface;
-  if (groundAt(flight.x, flight.z) > 0) {
-    surface = groundAt(flight.x, flight.z);
-    const r = 1.1 * shadow.scale.x * 0.6;
-    for (const [ox, oz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
-      surface = Math.max(surface, groundAt(flight.x + ox, flight.z + oz));
+  // No ground and no water in Deep Space: nothing for the blob shadow to sit on, and no
+  // stale disc left over from the last world's low flight.
+  if (!world.space) {
+    const groundAt = (x, z) => {
+      const g = world.groundHeight(x, z);
+      return g > -Infinity ? g : 0;
+    };
+    const alt = flight.y - groundAt(flight.x, flight.z);
+    shadow.visible = alt < 26;
+    shadow.scale.setScalar(0.6 + alt / 45);
+    // Over land the disc clears the highest point under its footprint (facets rise above
+    // a single sample); over water it rides the wave, whose crests run ~2.6 units high.
+    let surface;
+    if (groundAt(flight.x, flight.z) > 0) {
+      surface = groundAt(flight.x, flight.z);
+      const r = 1.1 * shadow.scale.x * 0.6;
+      for (const [ox, oz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
+        surface = Math.max(surface, groundAt(flight.x + ox, flight.z + oz));
+      }
+    } else {
+      surface = waterHeight(flight.x, flight.z, world.time.value);
     }
-  } else {
-    surface = waterHeight(flight.x, flight.z, world.time.value);
-  }
-  shadow.position.set(flight.x, surface + 0.4, flight.z);
-  shadow.material.opacity = 0.3 * Math.max(0, 1 - alt / 26);
+    shadow.position.set(flight.x, surface + 0.4, flight.z);
+    shadow.material.opacity = 0.3 * Math.max(0, 1 - alt / 26);
+  } else shadow.visible = false;
   plane.material.emissiveIntensity = 0.3 + 0.7 * world.daylight;
 
   if (state === 'play' && rings.update(plane.position, dt, now / 1000)) sound.chime();
-  sound.wind((flight.speed - FLIGHT.minSpeed) / (FLIGHT.maxSpeed - FLIGHT.minSpeed), Math.abs(flight.bank) / FLIGHT.maxBank, state !== 'pause');
+  // No wind in Deep Space: the layer fades down to its idle level on switch; the music stays.
+  sound.wind((flight.speed - FLIGHT.minSpeed) / (FLIGHT.maxSpeed - FLIGHT.minSpeed), Math.abs(flight.bank) / FLIGHT.maxBank, state !== 'pause' && !world.space);
 
   trails.update(plane);
   placeCamera(dt);
   world.update(dt, camera, plane.position);
-  birds.update(dt, plane.position);
+  birds?.update(dt, plane.position);
   balloons?.update(dt, plane.position);
   boats?.update(dt, plane.position);
   gulls?.update(dt);
