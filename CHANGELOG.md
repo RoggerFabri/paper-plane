@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
 ### Added
 
 - **Deep Space**, a third scene: a stylized solar system — a Sun, all eight planets as recognizable distant landmarks (scale deliberately compressed, not scientifically to scale), a Moon to fly around close to Earth, a loose asteroid belt with open lanes between Mars and Jupiter, a rare satellite and the Milky Way overhead. Pale ice-blue gates trace a fixed route behind a darker plane with a white-blue trail. Bodies nudge the plane gently aside — no crash, damage, reset or camera shake. Entering the scene drops the plane at its spawn instead of carrying the old position across, and the Time button steps aside: the view is fixed.
@@ -41,5 +43,6 @@ First public release.
 - CI that lints, tests and packages on every push and pull request; tag pushes publish a GitHub Release with the `.ipk` and a Homebrew Channel manifest (`com.rogger.paperplane.manifest.json`, sha256 of the package).
 - MIT license.
 
+[0.4.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.4.0
 [0.3.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.3.0
 [0.2.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.2.0
