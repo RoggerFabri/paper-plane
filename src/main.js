@@ -296,6 +296,9 @@ const landmarkEls = SPACE_LANDMARKS.map((def) => {
 });
 const landmarkAt = new THREE.Vector3();
 const landmarkLook = new THREE.Vector3();
+// Stable references: getWorldDirection mutates landmarkLook in place, so the trigger
+// input object never needs rebuilding per frame.
+const landmarkCam = { pos: camera.position, lookDir: landmarkLook };
 function updateLandmarks(dt) {
   if (!world.space || state !== 'play') {
     for (const r of landmarkReveals) { r.shown = false; r.t = 0; }
@@ -303,7 +306,7 @@ function updateLandmarks(dt) {
     return;
   }
   const look = camera.getWorldDirection(landmarkLook);
-  updateReveals(landmarkReveals, dt, { pos: camera.position, lookDir: look });
+  updateReveals(landmarkReveals, dt, landmarkCam);
   // Quiet means one name at a time: of everything in view, the body closest to the
   // view centre wears the label; the rest stay silent until they take the centre.
   let best = -1;
