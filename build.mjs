@@ -53,6 +53,14 @@ const collector = process.env.COLLECTOR ?? (lanAddress() ? `http://${lanAddress(
 const stamped = appVersion(process.env.APP_VERSION);
 fs.rmSync('dist', { recursive: true, force: true });
 fs.cpSync('static', 'dist', { recursive: true });
+// Pages can cache app.js past a deploy. A revision in the URL invalidates that
+// cache entry without breaking old HTML or changing the packaged TV entrypoint.
+const pagesRevision = process.env.PAGES_REVISION;
+if (pagesRevision) {
+  const indexPath = 'dist/index.html';
+  const html = fs.readFileSync(indexPath, 'utf8');
+  fs.writeFileSync(indexPath, html.replace('src="app.js"', `src="app.js?v=${encodeURIComponent(pagesRevision)}"`));
+}
 const appinfo = JSON.parse(fs.readFileSync('dist/appinfo.json', 'utf8'));
 if (stamped !== null) {
   appinfo.version = stamped;

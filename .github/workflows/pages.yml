@@ -27,6 +27,7 @@ jobs:
       - name: Build (telemetry off)
         env:
           COLLECTOR: ''
+          PAGES_REVISION: ${{ github.sha }}
         run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:
