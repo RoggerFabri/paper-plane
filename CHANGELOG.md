@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Zen Mode** lets you fly without rings, direction arrows, or ring chimes. It remembers your choice without changing your music or sound settings.
+- Controls shown in the menu now match your device: Magic Remote, touch or tilt, or mouse and keyboard.
+
+### Changed
+
+- Pick Islands, Candy Kingdom, or Deep Space directly from the title or pause menu.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added

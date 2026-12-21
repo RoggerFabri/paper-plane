@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { World } from './world.js';
 import { launchClock, nextTimeMode, applyTimeMode, timeLabel as modeTimeLabel } from './clock.js';
 import { SCENES, SCENE_ORDER } from './scenes.js';
+import { createScenePicker } from './scene-picker.js';
+import { controlCopy } from './control-help.js';
 import { Birds } from './birds.js';
 import { Balloons } from './balloons.js';
 import { Boats } from './boats.js';
@@ -105,18 +107,32 @@ const AUTOPILOT = { bank: 0.22, pitch: 0, throttle: 0.35 };
 let state = 'title';
 
 // ---------------------------------------------------------------- menus
-const HELP = 'Tilt the remote: roll to turn, tip up or down to climb or dive · Wheel: speed · OK: re-centre · Back: pause';
 const pitchLabel = () => `Up/Down: ${input.invertPitch ? 'Inverted' : 'Normal'}`;
 function togglePitch(button) {
   input.invertPitch = !input.invertPitch;
   localStorage.setItem('invertPitch', input.invertPitch ? '1' : '0');
   button.textContent = pitchLabel();
 }
-// Save the departing scene's live clock so switching back resumes it independently.
-const sceneLabel = () => `Scene: ${SCENES[sceneId].name}`;
-function nextScene(button) {
+let zenMode = localStorage.getItem('zenMode') === '1';
+const zenLabel = () => `Zen Mode: ${zenMode ? 'On' : 'Off'}`;
+function toggleZen(button) {
+  zenMode = !zenMode;
+  localStorage.setItem('zenMode', zenMode ? '1' : '0');
+  button.textContent = zenLabel();
+  button.setAttribute('aria-pressed', zenMode ? 'true' : 'false');
+  if (zenMode) rings.clear();
+  else if (state !== 'title') rings.reset(flight); // the course resumes from the live flight, never a reset of it
+  report('zen', { on: zenMode });
+}
+
+const scenePicker = createScenePicker(SCENE_ORDER.map((id) => [id, SCENES[id].name]), sceneId, setScene);
+
+function setScene(id) {
+  if (id === sceneId) return;
+  scenePicker.select(id);
+  // Save the departing scene's live clock so switching back resumes it independently.
   sceneClocks.set(sceneId, { modeId: timeModeId, dayLength: world.dayLength, phase: world.phase });
-  sceneId = SCENE_ORDER[(SCENE_ORDER.indexOf(sceneId) + 1) % SCENE_ORDER.length];
+  sceneId = id;
   localStorage.setItem('scene', sceneId);
   const landed = sceneClocks.get(sceneId) ?? launchClock(SCENES[sceneId], localStorage.getItem(timeKey(sceneId)));
   timeModeId = landed.modeId;
@@ -141,8 +157,7 @@ function nextScene(button) {
   // old behaviour. (At launch the spawn runs before the camera's scratch vars exist; placeCamera(0)
   // runs there anyway once they do.)
   if (world.space) placeCamera(0);
-  if (state !== 'title') rings.reset(flight);
-  button.textContent = sceneLabel();
+  if (state !== 'title' && !zenMode) rings.reset(flight);
   // The Time button shows the new scene's modes right away (or steps aside in Deep Space); the menu is
   // not rebuilt, so focus stays put.
   syncTimeButton();
@@ -175,16 +190,20 @@ function exitApp() {
 }
 // Deep Space has a single fixed time, so its menu has no Time button at all.
 const timeRow = () => (hasTimeModes() ? [[timeLabel(), nextTime]] : []);
+const menuOptions = () => [
+  scenePicker.element, ...tiltButton(), [zenLabel(), toggleZen], ...timeRow(),
+  [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds],
+];
 const MENUS = {
   title: () => ({
     title: 'Paper Plane',
     subtitle: 'Fly anywhere. The rings are there if you feel like it.',
-    buttons: [['Fly', start], ...tiltButton(), [sceneLabel(), nextScene], ...timeRow(), [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds]],
+    buttons: [['Fly', start], ...menuOptions()],
   }),
   pause: () => ({
     title: 'Paused',
     subtitle: '',
-    buttons: [['Resume', resume], ...tiltButton(), [sceneLabel(), nextScene], ...timeRow(), [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds], ['Quit', exitApp]],
+    buttons: [['Resume', resume], ...menuOptions(), ['Quit', exitApp]],
   }),
 };
 
@@ -225,15 +244,18 @@ function showMenu(name) {
   const m = MENUS[name]();
   $('title').textContent = m.title;
   $('subtitle').textContent = m.subtitle;
-  $('help').textContent = HELP;
+  $('help').textContent = controlCopy(controlFlags()).help;
   timeButton = null;
   pitchButton = null;
   const box = $('buttons');
-  box.replaceChildren(...m.buttons.map(([label, fn]) => {
+  box.replaceChildren(...m.buttons.map((row) => {
+    if (row === scenePicker.element) return row;
+    const [label, fn] = row;
     const b = document.createElement('button');
     b.textContent = label;
     if (fn === nextTime) timeButton = b;
     if (fn === togglePitch) pitchButton = b;
+    if (fn === toggleZen) b.setAttribute('aria-pressed', zenMode ? 'true' : 'false');
     b.addEventListener('click', () => fn(b));
     return b;
   }));
@@ -256,23 +278,40 @@ function toast(text) {
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2200);
 }
 
-// Phones only: on a TV the Magic Remote is the motion source and the menu stays clean.
-function tiltButton() {
-  return input.gyro.available && !input.motion.available ? [[input.gyro.active ? 'Tilt: on' : 'Enable tilt', enableTilt]] : [];
+// Phone vs desktop: the primary pointer is coarse, or the device is touch-only with no fine pointer.
+const touchDevice = () => matchMedia('(pointer: coarse)').matches
+  || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
+
+// The control copy's view of the hardware: the Magic Remote always wins (a TV never offers tilt),
+// and tilt only exists where the gyroscope is there and motion is not.
+function controlFlags() {
+  return {
+    remote: input.motion.available,
+    touch: touchDevice(),
+    tilt: input.gyro.active,
+    tiltAvailable: input.gyro.available && !input.motion.available,
+  };
 }
 
-async function enableTilt() {
+const tiltLabel = () => (input.gyro.active ? 'Tilt: on' : 'Enable tilt');
+function tiltButton() {
+  const { touch, tiltAvailable } = controlFlags();
+  return touch && tiltAvailable ? [[tiltLabel(), enableTilt]] : [];
+}
+
+async function enableTilt(button) {
   const on = await input.gyro.enable();
-  toast(on ? 'Tilt on — hold the phone comfortably' : 'Tilt permission denied');
+  button.textContent = tiltLabel();
+  $('help').textContent = on ? controlCopy(controlFlags()).help : 'Tilt permission denied. Drag to steer.';
 }
 
 function start() {
   input.recentre();
-  rings.reset(flight);
+  if (!zenMode) rings.reset(flight); // Zen flies ring-free: nothing to lay out on start
   hideMenu();
   state = 'play';
   document.body.classList.add('playing');
-  toast('Centred: hold the remote like this to fly level');
+  toast(controlCopy(controlFlags()).start);
   report('start');
 }
 function resume() {
@@ -297,12 +336,17 @@ input.on('back', () => {
   else if (state === 'pause') resume();
   else exitApp();
 });
+// Up/Down treat the picker as one row and enter it at the selected scene.
 addEventListener('keydown', (e) => {
   if (!menuOpen() || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-  const buttons = [...$('buttons').children];
-  const i = buttons.indexOf(document.activeElement);
-  const next = e.key === 'ArrowDown' ? Math.min(buttons.length - 1, i + 1) : Math.max(0, i - 1);
-  buttons[next].focus();
+  e.preventDefault();
+  const el = document.activeElement;
+  const picker = scenePicker.element;
+  const row = picker.contains(el) ? picker : el;
+  const box = $('buttons');
+  const next = row.parentElement !== box ? box.firstElementChild
+    : e.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+  (next === picker ? picker.querySelector('[aria-pressed="true"]') : next)?.focus();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -344,7 +388,7 @@ function updateHud() {
 
   const ring = rings.current;
   const arrow = $('arrow');
-  if (state !== 'play' || !ring) { arrow.style.display = 'none'; return; }
+  if (state !== 'play' || zenMode || !ring) { arrow.style.display = 'none'; return; }
   projected.copy(ring.position).project(camera);
   const behind = projected.z > 1;
   if (!behind && Math.abs(projected.x) < 0.9 && Math.abs(projected.y) < 0.85) { arrow.style.display = 'none'; return; }
@@ -404,7 +448,8 @@ function frame(now) {
   } else shadow.visible = false;
   plane.material.emissiveIntensity = 0.3 + 0.7 * world.daylight;
 
-  if (state === 'play' && rings.update(plane.position, dt, now / 1000)) sound.chime();
+  // Zen Mode: no gate checks and no chime — the rings are not in the scene to fly through.
+  if (!zenMode && state === 'play' && rings.update(plane.position, dt, now / 1000)) sound.chime();
   // No wind in Deep Space: the layer fades down to its idle level on switch; the music stays.
   sound.wind((flight.speed - FLIGHT.minSpeed) / (FLIGHT.maxSpeed - FLIGHT.minSpeed), Math.abs(flight.bank) / FLIGHT.maxBank, state !== 'pause' && !world.space);
 

@@ -250,6 +250,26 @@ test('a large flight step still collects the ring and advances the circuit', () 
   assert.deepEqual(at(rings.current, 0), [100, 60, -120], 'circuit did not advance after the hit');
 });
 
+test('clear() takes rings, bursts and sprinkles out of the scene, and reset lays the course again', () => {
+  const scene = new THREE.Scene();
+  const rings = new Rings(scene, { ...routeStyle(), confetti: true });
+  rings.reset(createFlightState());
+  assert.equal(rings.update(new THREE.Vector3(0, 60, -120), 1 / 60, 0), 1);
+  assert.equal(rings.bursts.length, 1, 'no burst in flight to clear');
+  assert.equal(rings.sprinkles.length, 1, 'no sprinkles in flight to clear');
+  rings.clear();
+  assert.equal(scene.children.length, 0, 'something is still in the scene after clear()');
+  assert.equal(rings.list.length, 0);
+  assert.equal(rings.bursts.length, 0);
+  assert.equal(rings.sprinkles.length, 0);
+  assert.equal(rings.current, undefined);
+  // Quiet frames while clear, then reset picks the course up from the live flight position.
+  assert.equal(rings.update(new THREE.Vector3(0, 60, -120), 1 / 60, 0), 0);
+  rings.reset(Object.assign(createFlightState(), { x: 100, y: 60, z: 0 }));
+  assert.equal(rings.list.length, 3);
+  assert.deepEqual(at(rings.current, 0), [0, 60, 0], 'reset did not re-anchor to the next circuit point');
+});
+
 test('scenes without a route keep their original ring placement', () => {
   const rings = new Rings(new THREE.Scene(), {
     geometry: () => new THREE.TorusGeometry(7, 0.75, 8, 28),

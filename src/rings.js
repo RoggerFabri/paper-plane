@@ -42,13 +42,19 @@ export class Rings {
     this.next = new THREE.MeshLambertMaterial({ flatShading: true, ...next });
   }
 
-  reset(flight) {
+  // Takes every ring, burst and sprinkle out of the scene (Zen Mode flies ring-free). reset()
+  // shares this cleanup, so a route or random layout relaid afterwards is the same course as before.
+  clear() {
     for (const r of this.list) this.scene.remove(r);
     for (const b of this.bursts) { this.scene.remove(b.mesh); b.mesh.material.dispose(); }
     for (const s of this.sprinkles) this.removeSprinkles(s);
     this.list = [];
     this.bursts = [];
     this.sprinkles = [];
+  }
+
+  reset(flight) {
+    this.clear();
     this.last.set(flight.x, flight.y, flight.z);
     this.lastHeading = flight.heading;
     if (this.route) this.anchorRoute(flight);

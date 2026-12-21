@@ -2,6 +2,9 @@
 <html>
 <head>
   <meta charset="utf-8">
+  <!-- Phones otherwise lay out at a ~980px virtual width and shrink it, so the vh/vw sizing and the
+       media queries below would never see the real device. TV and desktop ignore this tag. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Paper Plane</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #f7c89b; font-family: "LG Smart UI", "Helvetica Neue", Arial, sans-serif; color: #fff; }
@@ -19,14 +22,25 @@
     #hint { bottom: 120px; }
     #toast { bottom: 190px; }
 
-    #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(20, 30, 60, 0.15), rgba(20, 30, 60, 0.55)); }
+    /* overflow + auto margins: a tall title or pause menu scrolls instead of being clipped by the
+       centered flex (auto margins collapse to 0 when the panel is taller than the viewport). */
+    #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; overflow: auto; background: radial-gradient(ellipse at center, rgba(20, 30, 60, 0.15), rgba(20, 30, 60, 0.55)); }
     #overlay.show { display: flex; }
-    .panel { text-align: center; text-shadow: 0 3px 14px rgba(30, 20, 60, 0.5); }
+    .panel { text-align: center; text-shadow: 0 3px 14px rgba(30, 20, 60, 0.5); margin: auto; padding: 24px 12px; }
     #title { margin: 0; font-size: 120px; font-weight: 800; letter-spacing: 0.02em; }
     #subtitle { margin: 8px 0 40px; font-size: 34px; opacity: 0.92; }
     #buttons { display: flex; flex-direction: column; align-items: center; gap: 18px; }
     #buttons button { min-width: 420px; padding: 18px 36px; border: 3px solid rgba(255, 255, 255, 0.7); border-radius: 48px; background: rgba(255, 255, 255, 0.12); color: #fff; font-family: inherit; font-size: 34px; font-weight: 600; line-height: 1; cursor: pointer; outline: none; }
     #buttons button:focus, #buttons button:hover { background: #ffc83d; border-color: #ffc83d; color: #3a2a10; text-shadow: none; }
+    /* Scene picker: a compact row of pills on the same translucent white as the menu buttons, the
+       warm #ffc83d focus kept from them. Chosen scene is the louder pill (brighter fill, solid
+       border, bold); unchosen stay quiet. The #overlay prefix keeps these winning over the
+       #buttons button rules wherever the picker sits inside the menu. */
+    #overlay .scene-picker { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 100%; }
+    #overlay .scene-picker button { min-width: 0; padding: 10px 20px; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #fff; font-family: inherit; font-size: 22px; font-weight: 500; line-height: 1; cursor: pointer; outline: none; }
+    #overlay .scene-picker button[aria-pressed='true'] { background: rgba(255, 255, 255, 0.32); border-color: rgba(255, 255, 255, 0.95); font-weight: 700; }
+    #overlay .scene-picker button:focus, #overlay .scene-picker button:hover,
+    #overlay .scene-picker button[aria-pressed='true']:focus, #overlay .scene-picker button[aria-pressed='true']:hover { background: #ffc83d; border-color: #ffc83d; color: #3a2a10; text-shadow: none; }
     #help { margin-top: 48px; font-size: 24px; opacity: 0.85; }
     #fps { position: fixed; top: 12px; right: 16px; font: 18px monospace; text-shadow: 0 1px 3px #000; }
     @media (max-height: 930px) {
@@ -34,7 +48,22 @@
       #subtitle { font-size: 3.5vh; margin: 0 0 3vh; }
       #buttons { gap: 1.4vh; }
       #buttons button { min-width: min(420px, 85vw); font-size: 3.6vh; padding: 1.6vh 3vh; }
+      #overlay .scene-picker { gap: 1.2vh; }
+      #overlay .scene-picker button { padding: 1.1vh 2.4vw; font-size: max(14px, 2.7vh); }
       #help { font-size: 2.4vh; margin: 3vh 4vw 0; }
+    }
+    /* Narrow phones (390px and under): everything shrinks to fit the width, scene names stay
+       legible on one row, and the HUD notes wrap instead of running off screen. */
+    @media (max-width: 480px) {
+      #title { font-size: 12vw; }
+      #subtitle { font-size: 17px; margin: 6px 0 22px; }
+      #buttons { gap: 10px; }
+      #buttons button { min-width: min(300px, 86vw); font-size: 17px; padding: 12px 22px; }
+      #overlay .scene-picker { gap: 8px; }
+      #overlay .scene-picker button { min-height: 44px; padding: 8px 14px; font-size: 15px; }
+      #help { font-size: 13px; margin: 22px 4vw 0; }
+      #speed { left: 24px; bottom: 32px; width: min(280px, calc(100vw - 48px)); }
+      .note { font-size: 15px; padding: 9px 16px; white-space: normal; max-width: calc(100vw - 24px); text-align: center; }
     }
   </style>
 </head>
@@ -49,7 +78,7 @@
       <h1 id="title"></h1>
       <p id="subtitle"></p>
       <div id="buttons"></div>
-      <p id="help"></p>
+      <p id="help" aria-live="polite"></p>
     </div>
   </div>
   <script src="vendor/webOSTV.js"></script>
