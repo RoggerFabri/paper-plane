@@ -50,8 +50,11 @@ const SURF_GLSL = `
     vec3 water = mix(diffuseColor.rgb, vec3(0.055, 0.78, 0.61), shallow * 0.82);
     float surge = sin(uTime * 1.25 + (vCoast.x - vCoast.y) * 0.044);
     float chop = sin(vCoast.x * 0.32 + uTime) + sin(vCoast.y * 0.29 - uTime);
-    float foam = 1.0 - smoothstep(0.5, 3.2, abs(d - 2.3 - surge * 1.8 + chop * 0.7));
-    water = mix(water, vec3(0.94, 0.99, 1.0), foam * (0.76 + 0.19 * surge));
+    // The two wave systems beat together into broad strong and weak stretches,
+    // so the shore reads as an intermittent moving line, not a full white rim.
+    float wash = smoothstep(-0.7, 1.2, chop + surge * 1.6);
+    float foam = 1.0 - smoothstep(0.3, 1.7, abs(d - 2.3 - surge * 1.8 + chop * 0.7));
+    water = mix(water, vec3(0.94, 0.99, 1.0), foam * (0.25 + 0.55 * wash));
     diffuseColor.rgb = mix(diffuseColor.rgb, water, fade);
   }`;
 

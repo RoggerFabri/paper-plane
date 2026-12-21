@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Clouds become see-through near the camera without changing shape, so they no longer block the flight path.
+- Islands surf breaks into softer stretches of foam, and Candy Kingdom has clearer separation between lakes, land and mountains at midnight.
+
 ### Removed
 
 - Farmland patches from island settlements. At distance the flat crop strips read as a stray texture or flag lying on the hill, not as fields; houses, barns and trees carry the village look on their own.

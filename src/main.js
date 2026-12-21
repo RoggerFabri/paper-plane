@@ -38,6 +38,9 @@ addEventListener('error', (e) => report('error', { message: e.message, src: e.fi
 // ---------------------------------------------------------------- scene
 const antialias = launch.aa !== false && query.get('aa') !== '0';
 const renderer = new THREE.WebGLRenderer({ antialias, powerPreference: 'high-performance' });
+// Cloud near-fade upgrades to MSAA alpha-to-coverage when the drawing buffer is genuinely multisampled.
+const gl = renderer.getContext();
+const cloudAA = gl.getParameter(gl.SAMPLES) > 1;
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
@@ -57,7 +60,7 @@ const phaseParam = launch.phase ?? query.get('phase');
 const clock = launchClock(localStorage.getItem('timeMode'), dayParam, phaseParam == null ? undefined : Number(phaseParam));
 let timeModeId = clock.modeId;
 let sceneId = [launch.scene, query.get('scene'), localStorage.getItem('scene')].find((id) => SCENES[id]) ?? SCENE_ORDER[0];
-let world = new World(scene, SCENES[sceneId], { dayLength: clock.dayLength, phase: clock.phase });
+let world = new World(scene, SCENES[sceneId], { dayLength: clock.dayLength, phase: clock.phase, cloudAA });
 let birds = new Birds(scene, SCENES[sceneId].creatures);
 let balloons = SCENES[sceneId].balloons ? new Balloons(scene) : null;
 // Boats keep off land: in island scenes groundHeight is -Infinity over open water.
@@ -104,7 +107,7 @@ function nextScene(button) {
   localStorage.setItem('scene', sceneId);
   const { dayLength: length, phase } = world;
   world.dispose();
-  world = new World(scene, SCENES[sceneId], { dayLength: length, phase });
+  world = new World(scene, SCENES[sceneId], { dayLength: length, phase, cloudAA });
   rings.setStyle(SCENES[sceneId].rings);
   trails.dispose();
   trails = createTrails(scene, SCENES[sceneId].trail);

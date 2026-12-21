@@ -200,7 +200,7 @@ const yRotation = (rand) => new THREE.Quaternion().setFromAxisAngle(new THREE.Ve
 export class World {
   // def: a scene from scenes.js. dayLength: seconds for a full day; phase: time of day in [0, 1)
   // (0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight).
-  constructor(scene, def, { dayLength = 600, phase = settingPhase(0.2) } = {}) {
+  constructor(scene, def, { dayLength = 600, phase = settingPhase(0.2), cloudAA = false } = {}) {
     this.scene = scene;
     this.def = def;
     this.root = new THREE.Group();
@@ -257,6 +257,36 @@ export class World {
     this.ocean = ocean(this.time, this.coast);
     this.root.add(this.ocean);
     this.cloudMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0xffffff });
+    // Clusters near the camera fade out by 3D distance to each cluster's instanced center: MSAA
+    // alpha-to-coverage when available, else a per-pixel dither discard. Pass stays opaque.
+    this.cloudMaterial.alphaToCoverage = cloudAA;
+    this.cloudMaterial.onBeforeCompile = (shader) => {
+      shader.vertexShader = `varying float vCloudCover;\n${shader.vertexShader}`.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 cloudCentre = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+          vCloudCover = smoothstep(35.0, 170.0, distance(cameraPosition, cloudCentre));
+        #else
+          vCloudCover = 1.0;
+        #endif`,
+      );
+      shader.fragmentShader = `varying float vCloudCover;\n${shader.fragmentShader}`.replace(
+        '#include <opaque_fragment>',
+        `#ifdef ALPHA_TO_COVERAGE
+          diffuseColor.a *= vCloudCover;
+        #else
+          if (vCloudCover < 1.0) {
+            // Interleaved gradient noise: stable per pixel, no texture or trig.
+            float dither = fract(52.9829176 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            if (dither > vCloudCover) discard;
+          }
+        #endif
+        #include <opaque_fragment>`,
+      );
+    };
+    // Keeps this modified program from sharing a cache key with the other lambert materials.
+    this.cloudMaterial.customProgramCacheKey = () => 'cloud-screen-door';
     this.clouds = new TiledProps(this.root, {
       tileSize: 380, radius: 3, salt: 2, material: this.cloudMaterial,
       variants: [3, 17, 29, 41, 53, 67].map((seed) => cloudGeometry(seed, def.clouds)),

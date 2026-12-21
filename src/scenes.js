@@ -553,8 +553,8 @@ const candy = {
   looks: compileKeys([
     {
       e: -0.3, zenith: 0x160f38, horizon: 0x3a2560, below: 0x1a1236, sun: 0x000000,
-      light: 0xb9a8f0, lightI: 0.45, sky: 0x5a4a9a, ground: 0x24163a, hemiI: 0.6, water: 0x2a2a6a, waterGlow: 0x24185a,
-      hazeFar: 0x3f2f66, hazeNear: 0x2e2452, cloud: 0x5a3f7a, cloudI: 0.55, stars: 1, moon: 1,
+      light: 0xb9a8f0, lightI: 0.45, sky: 0x5a4a9a, ground: 0x24163a, hemiI: 0.6, water: 0x123046, waterGlow: 0x0a2c3c,
+      hazeFar: 0x303460, hazeNear: 0x241a40, cloud: 0x5a3f7a, cloudI: 0.55, stars: 1, moon: 1,
     },
     {
       e: -0.06, zenith: 0x3b2f7a, horizon: 0xff9fb8, below: 0x5a4a8a, sun: 0xff8fa8,
