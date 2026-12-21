@@ -9,6 +9,7 @@ import { Boats } from './boats.js';
 import { Gulls } from './gulls.js';
 import { createPlaneMesh, paintPlane, createTrails } from './plane.js';
 import { Rings } from './rings.js';
+import { waterHeight } from './water.js';
 import { Input } from './input.js';
 import { FLIGHT, createFlightState, stepFlight } from './flight.js';
 import { SoundScape } from './audio.js';
@@ -65,6 +66,14 @@ let boats = SCENES[sceneId].boats ? new Boats(scene, onLand) : null;
 let gulls = boats ? new Gulls(scene, boats, world.land) : null;
 const plane = createPlaneMesh(SCENES[sceneId].plane);
 scene.add(plane);
+// Soft blob shadow on water or ground, shown on approach and skims: from the chase camera
+// the spot straight below a cruising plane is out of frame, so only low flight gets one.
+const shadow = new THREE.Mesh(
+  new THREE.CircleGeometry(1.7, 20),
+  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }),
+);
+shadow.rotation.x = -Math.PI / 2;
+scene.add(shadow);
 let trails = createTrails(scene, SCENES[sceneId].trail);
 const rings = new Rings(scene, SCENES[sceneId].rings, (x, z) => world.groundHeight(x, z));
 const input = new Input({ invertPitch: localStorage.getItem('invertPitch') === '1' });
@@ -309,6 +318,27 @@ function frame(now) {
   }
   plane.position.set(flight.x, flight.y, flight.z);
   plane.rotation.set(flight.pitch, flight.heading, -flight.bank, 'YXZ');
+  const groundAt = (x, z) => {
+    const g = world.groundHeight(x, z);
+    return g > -Infinity ? g : 0;
+  };
+  const alt = flight.y - groundAt(flight.x, flight.z);
+  shadow.visible = alt < 26;
+  shadow.scale.setScalar(0.6 + alt / 45);
+  // Over land the disc clears the highest point under its footprint (facets rise above
+  // a single sample); over water it rides the wave, whose crests run ~2.6 units high.
+  let surface;
+  if (groundAt(flight.x, flight.z) > 0) {
+    surface = groundAt(flight.x, flight.z);
+    const r = 1.1 * shadow.scale.x * 0.6;
+    for (const [ox, oz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
+      surface = Math.max(surface, groundAt(flight.x + ox, flight.z + oz));
+    }
+  } else {
+    surface = waterHeight(flight.x, flight.z, world.time.value);
+  }
+  shadow.position.set(flight.x, surface + 0.4, flight.z);
+  shadow.material.opacity = 0.3 * Math.max(0, 1 - alt / 26);
   plane.material.emissiveIntensity = 0.3 + 0.7 * world.daylight;
 
   if (state === 'play' && rings.update(plane.position, dt, now / 1000)) sound.chime();

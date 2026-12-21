@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A soft blob shadow under the plane on approach and skims — over water it rides the waves, over land it clears the terrain under its footprint. At cruise altitude the chase camera looks past it, so high flight stays clean.
 - Phone steering in the browser build: an **Enable tilt** button on the title and pause menus calibrates the phone's gyroscope to the current hold, follows screen orientation, and falls back to touch drag when permission is denied. The packaged TV app keeps the Magic Remote.
 
 ## [0.2.0] - 2026-12-21
