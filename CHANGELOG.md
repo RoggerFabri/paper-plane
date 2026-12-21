@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-21
 
 ### Added
 
@@ -52,6 +52,7 @@ First public release.
 - CI that lints, tests and packages on every push and pull request; tag pushes publish a GitHub Release with the `.ipk` and a Homebrew Channel manifest (`com.rogger.paperplane.manifest.json`, sha256 of the package).
 - MIT license.
 
+[0.5.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.5.0
 [0.4.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.4.0
 [0.3.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.3.0
 [0.2.0]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.2.0
