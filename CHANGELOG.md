@@ -7,8 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- Clouds become see-through near the camera without changing shape, so they no longer block the flight path.
-- Islands surf breaks into softer stretches of foam, and Candy Kingdom has clearer separation between lakes, land and mountains at midnight.
+- Clouds fade smoothly near the camera without changing shape, keeping the flight path visible.
+- Islands surf breaks into softer stretches of foam.
+- Candy Kingdom offers fixed noon and sunset. Islands keeps its day–night cycle and its own time setting.
 
 ### Removed
 

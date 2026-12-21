@@ -38,9 +38,6 @@ addEventListener('error', (e) => report('error', { message: e.message, src: e.fi
 // ---------------------------------------------------------------- scene
 const antialias = launch.aa !== false && query.get('aa') !== '0';
 const renderer = new THREE.WebGLRenderer({ antialias, powerPreference: 'high-performance' });
-// Cloud near-fade upgrades to MSAA alpha-to-coverage when the drawing buffer is genuinely multisampled.
-const gl = renderer.getContext();
-const cloudAA = gl.getParameter(gl.SAMPLES) > 1;
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
@@ -54,13 +51,18 @@ addEventListener('resize', () => {
 
 // ?day=<seconds> and ?phase=<0..1> (or launch params dayLength/phase) override the day-night clock for testing:
 // a day override wins over the stored Time mode for this launch only, a phase one sets the starting phase.
-// ?scene=<id> (or launch param scene) picks the scene; otherwise the last one chosen in the menu.
+// Candy only shows its presets: there the day override never starts the clock and the phase picks a
+// preset only on an exact match. ?scene=<id> (or launch param scene) picks the scene; otherwise the
+// last one chosen in the menu.
 const dayParam = Number(launch.dayLength ?? query.get('day')) || undefined;
 const phaseParam = launch.phase ?? query.get('phase');
-const clock = launchClock(localStorage.getItem('timeMode'), dayParam, phaseParam == null ? undefined : Number(phaseParam));
-let timeModeId = clock.modeId;
 let sceneId = [launch.scene, query.get('scene'), localStorage.getItem('scene')].find((id) => SCENES[id]) ?? SCENE_ORDER[0];
-let world = new World(scene, SCENES[sceneId], { dayLength: clock.dayLength, phase: clock.phase, cloudAA });
+// Each scene keeps its Time choice in its own key: Islands in `timeMode`, Candy in `candyTimeMode`.
+const timeKey = (id) => (id === 'candy' ? 'candyTimeMode' : 'timeMode');
+const sceneClocks = new Map();
+const clock = launchClock(SCENES[sceneId], localStorage.getItem(timeKey(sceneId)), dayParam, phaseParam == null ? undefined : Number(phaseParam));
+let timeModeId = clock.modeId;
+let world = new World(scene, SCENES[sceneId], { dayLength: clock.dayLength, phase: clock.phase });
 let birds = new Birds(scene, SCENES[sceneId].creatures);
 let balloons = SCENES[sceneId].balloons ? new Balloons(scene) : null;
 // Boats keep off land: in island scenes groundHeight is -Infinity over open water.
@@ -100,14 +102,16 @@ function togglePitch(button) {
   localStorage.setItem('invertPitch', input.invertPitch ? '1' : '0');
   button.textContent = pitchLabel();
 }
-// Rebuilds the world for the next scene, keeping the time of day.
+// Save the departing scene's live clock so switching back resumes it independently.
 const sceneLabel = () => `Scene: ${SCENES[sceneId].name}`;
 function nextScene(button) {
+  sceneClocks.set(sceneId, { modeId: timeModeId, dayLength: world.dayLength, phase: world.phase });
   sceneId = SCENE_ORDER[(SCENE_ORDER.indexOf(sceneId) + 1) % SCENE_ORDER.length];
   localStorage.setItem('scene', sceneId);
-  const { dayLength: length, phase } = world;
+  const landed = sceneClocks.get(sceneId) ?? launchClock(SCENES[sceneId], localStorage.getItem(timeKey(sceneId)));
+  timeModeId = landed.modeId;
   world.dispose();
-  world = new World(scene, SCENES[sceneId], { dayLength: length, phase, cloudAA });
+  world = new World(scene, SCENES[sceneId], { dayLength: landed.dayLength, phase: landed.phase });
   rings.setStyle(SCENES[sceneId].rings);
   trails.dispose();
   trails = createTrails(scene, SCENES[sceneId].trail);
@@ -123,14 +127,16 @@ function nextScene(button) {
   sound.setStyle(SCENES[sceneId].sound);
   if (state !== 'title') rings.reset(flight);
   button.textContent = sceneLabel();
+  // The Time button shows the new scene's modes right away; the menu is not rebuilt, so focus stays put.
+  if (timeButton) timeButton.textContent = timeLabel();
   report('scene', { scene: sceneId });
 }
-// Cycles the day-night mode on the live world; fixed modes jump straight to their hour.
-const timeLabel = () => modeTimeLabel(timeModeId, world.dayLength);
+// Cycles the current scene's time modes on the live world; fixed modes jump straight to their hour.
+const timeLabel = () => modeTimeLabel(SCENES[sceneId], timeModeId, world.dayLength);
 function nextTime(button) {
-  const mode = nextTimeMode(timeModeId);
+  const mode = nextTimeMode(SCENES[sceneId], timeModeId);
   timeModeId = mode.id;
-  localStorage.setItem('timeMode', timeModeId);
+  localStorage.setItem(timeKey(sceneId), timeModeId);
   applyTimeMode(world, mode);
   button.textContent = timeLabel();
   report('time', { time: timeModeId });
@@ -170,6 +176,9 @@ function setCursorHidden(hidden) {
   window.webOSSystem?.setCursor?.(hidden ? './cursor_blank.png' : 'default');
 }
 
+// The Time button of the open menu, so a scene switch can relabel it without rebuilding the menu.
+let timeButton = null;
+
 function showMenu(name) {
   setCursorHidden(false);
   const m = MENUS[name]();
@@ -180,6 +189,7 @@ function showMenu(name) {
   box.replaceChildren(...m.buttons.map(([label, fn]) => {
     const b = document.createElement('button');
     b.textContent = label;
+    if (fn === nextTime) timeButton = b;
     b.addEventListener('click', () => fn(b));
     return b;
   }));

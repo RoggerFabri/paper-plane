@@ -24,9 +24,9 @@ test('settingPhase puts the setting sun at the requested height', () => {
 });
 
 for (const [id, { looks }] of Object.entries(SCENES)) {
-  test(`${id}: looks blend, stars only at night, full sun light at midday`, () => {
+  test(`${id}: looks blend, stars fade with the sun, full sun light at midday`, () => {
     const look = createLook();
-    assert.equal(sampleLook(-0.9, look, looks).stars, 1);
+    if (id === 'islands') assert.equal(sampleLook(-0.9, look, looks).stars, 1);
     assert.equal(sampleLook(0.9, look, looks).stars, 0);
     assert.ok(sampleLook(0.9, look, looks).lightI > sampleLook(0.2, createLook(), looks).lightI);
     const mid = sampleLook(0.07, createLook(), looks);
@@ -40,31 +40,50 @@ const camera = new THREE.PerspectiveCamera();
 const focus = new THREE.Vector3();
 const step = (world, seconds) => { for (let t = 0; t < seconds; t += 1) world.update(1, camera, focus); };
 
-test('time modes cycle in order, wrap, and an unknown stored id falls back to the first', () => {
-  assert.equal(timeMode('junk').id, '10min');
-  assert.equal(timeMode(null).id, '10min');
-  assert.equal(nextTimeMode(null).id, '10min');
+test('Islands time modes cycle in order, wrap, and an unknown stored id falls back to the first', () => {
+  assert.equal(timeMode(SCENES.islands, 'junk').id, '10min');
+  assert.equal(timeMode(SCENES.islands, null).id, '10min');
+  assert.equal(nextTimeMode(SCENES.islands, null).id, '10min');
   let id = 'night';
   const seen = [];
-  for (let i = 0; i < 6; i++) { id = nextTimeMode(id).id; seen.push(id); }
+  for (let i = 0; i < 6; i++) { id = nextTimeMode(SCENES.islands, id).id; seen.push(id); }
   assert.deepEqual(seen, ['10min', '30min', 'sunset', 'noon', 'night', '10min']);
 });
 
-test('launch: the stored mode is remembered, a day override replaces it for this launch, a phase sets the start', () => {
-  assert.deepEqual(launchClock('noon', undefined, undefined), { modeId: 'noon', dayLength: Infinity, phase: 0.25 });
-  assert.equal(launchClock('junk', undefined, undefined).modeId, '10min');
-  const custom = launchClock('night', 45, 0.1);
+test('Candy Time cycles only its two presets, and an old mode id falls back to Noon', () => {
+  assert.equal(nextTimeMode(SCENES.candy, null).id, 'noon');
+  assert.equal(nextTimeMode(SCENES.candy, 'noon').id, 'sunset');
+  assert.equal(nextTimeMode(SCENES.candy, 'sunset').id, 'noon');
+  assert.equal(timeMode(SCENES.candy, 'night').id, 'noon');
+});
+
+test('Islands launch: the stored mode is remembered, a day override replaces it for this launch, a phase sets the start', () => {
+  assert.deepEqual(launchClock(SCENES.islands, 'noon', undefined, undefined), { modeId: 'noon', dayLength: Infinity, phase: 0.25 });
+  assert.equal(launchClock(SCENES.islands, 'junk', undefined, undefined).modeId, '10min');
+  const custom = launchClock(SCENES.islands, 'night', 45, 0.1);
   assert.equal(custom.modeId, null);
   assert.equal(custom.dayLength, 45);
   assert.equal(custom.phase, 0.1);
-  assert.equal(timeLabel(custom.modeId, custom.dayLength), 'Time: 45s');
-  assert.deepEqual(launchClock('night', undefined, 0.25), { modeId: '10min', dayLength: 600, phase: 0.25 });
-  assert.equal(launchClock('10min', undefined, 0.9).phase, 0.9);
+  assert.equal(timeLabel(SCENES.islands, custom.modeId, custom.dayLength), 'Time: 45s');
+  assert.deepEqual(launchClock(SCENES.islands, 'night', undefined, 0.25), { modeId: '10min', dayLength: 600, phase: 0.25 });
+  assert.equal(launchClock(SCENES.islands, '10min', undefined, 0.9).phase, 0.9);
+});
+
+test('Candy launch: an old Night or a custom day is rejected, only an exact preset phase overrides', () => {
+  // The old Night (and any other non-preset id) falls back to the default, Noon.
+  assert.deepEqual(launchClock(SCENES.candy, 'night', undefined, undefined), { modeId: 'noon', dayLength: Infinity, phase: 0.25 });
+  // ?day never starts Candy's clock, and an unsupported phase — the old midnight hour — is rejected too.
+  assert.deepEqual(launchClock(SCENES.candy, 'sunset', 45, undefined), { modeId: 'sunset', dayLength: Infinity, phase: 0.49 });
+  assert.deepEqual(launchClock(SCENES.candy, 'sunset', 45, 0.75), { modeId: 'sunset', dayLength: Infinity, phase: 0.49 });
+  // An exact supported phase picks that preset, overriding the stored one.
+  assert.deepEqual(launchClock(SCENES.candy, 'sunset', undefined, 0.25), { modeId: 'noon', dayLength: Infinity, phase: 0.25 });
+  assert.deepEqual(launchClock(SCENES.candy, null, undefined, 0.49), { modeId: 'sunset', dayLength: Infinity, phase: 0.49 });
+  assert.equal(timeLabel(SCENES.candy, 'sunset', Infinity), 'Time: Sunset');
 });
 
 test('a running mode keeps the current phase and moves the clock at its day length', () => {
   const world = new World(new THREE.Scene(), SCENES.islands, { dayLength: 600, phase: 0.42 });
-  applyTimeMode(world, timeMode('30min'));
+  applyTimeMode(world, timeMode(SCENES.islands, '30min'));
   assert.equal(world.phase, 0.42);
   assert.equal(world.dayLength, 1800);
   step(world, 90);
@@ -73,7 +92,7 @@ test('a running mode keeps the current phase and moves the clock at its day leng
 
 test('a fixed mode jumps to its hour, refreshes the sky at once, and never advances', () => {
   const world = new World(new THREE.Scene(), SCENES.islands, { dayLength: 600, phase: 0 });
-  applyTimeMode(world, timeMode('night'));
+  applyTimeMode(world, timeMode(SCENES.islands, 'night'));
   assert.equal(world.phase, 0.75);
   assert.equal(world.dayLength, Infinity);
   // The sky is already night before update() gets a chance to blend it.
@@ -86,23 +105,19 @@ test('a fixed mode jumps to its hour, refreshes the sky at once, and never advan
   assert.ok(world.time.value > t, 'the clock froze instead of just the day-night phase');
 });
 
-test('a scene switch carries the mode over: a fixed hour stays fixed in the new world', () => {
-  let world = new World(new THREE.Scene(), SCENES.islands, { dayLength: 600, phase: 0.3 });
-  applyTimeMode(world, timeMode('sunset'));
-  step(world, 30);
+test('Candy never advances: a live world stays frozen at its preset hour through updates and cycling', () => {
+  // What a Candy launch with the old Night stored does: reject it, start frozen at Noon.
+  const clock = launchClock(SCENES.candy, 'night', undefined, undefined);
+  const world = new World(new THREE.Scene(), SCENES.candy, { dayLength: clock.dayLength, phase: clock.phase });
+  step(world, 600);
+  assert.equal(world.phase, 0.25);
+  assert.ok(world.rainbow.visible, 'the rainbow trail shows at Noon');
+  // The Time button: one cycle to Sunset jumps straight to the hour, and still never advances.
+  applyTimeMode(world, nextTimeMode(SCENES.candy, clock.modeId));
   assert.equal(world.phase, 0.49);
-  // What nextScene does: rebuild from the live world's dayLength and phase.
-  const { dayLength, phase } = world;
-  world.dispose();
-  world = new World(new THREE.Scene(), SCENES.candy, { dayLength, phase });
   assert.equal(world.dayLength, Infinity);
+  step(world, 600);
   assert.equal(world.phase, 0.49);
-  step(world, 120);
-  assert.equal(world.phase, 0.49);
-  assert.equal(world.rainbow.visible, false);
-  applyTimeMode(world, timeMode('noon'));
-  assert.ok(world.rainbow.visible && world.rainbow.material.opacity > 0);
-  applyTimeMode(world, timeMode('night'));
-  assert.equal(world.rainbow.visible, false);
+  assert.equal(world.rainbow.visible, false, 'the rainbow fades out with the setting sun');
   world.dispose();
 });

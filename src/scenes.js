@@ -3,6 +3,8 @@
 //
 // scene: {
 //   name, looks: compiled day-night keys (see daynight.js),
+//   times: optional fixed time presets (id, label, dayLength: Infinity, phase) for a scene whose clock
+//          never runs; the Time button cycles only these and the first is the default (see clock.js),
 //   either an island world:
 //     kit: island colours, hills and props (see landscape.js),
 //     layout: { bigChance: share of tiles holding a big island, bigRadius: [min, max] world units },
@@ -20,6 +22,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { compileKeys } from './daynight.js';
+import { DAYLIGHT_TIMES } from './clock.js';
 import { rng, pick, part, glowing } from './geometry.js';
 import { BIG_R, BIG_H, house } from './landscape.js';
 import { noise2, fbm, ridged, smoothstep } from './noise.js';
@@ -550,12 +553,9 @@ function donutGeometry() {
 const candy = {
   name: 'Candy Kingdom',
   rainbow: true,
+  times: DAYLIGHT_TIMES,
+  // No night key: Candy never reaches it; the looks start at dusk.
   looks: compileKeys([
-    {
-      e: -0.3, zenith: 0x160f38, horizon: 0x3a2560, below: 0x1a1236, sun: 0x000000,
-      light: 0xb9a8f0, lightI: 0.45, sky: 0x5a4a9a, ground: 0x24163a, hemiI: 0.6, water: 0x123046, waterGlow: 0x0a2c3c,
-      hazeFar: 0x303460, hazeNear: 0x241a40, cloud: 0x5a3f7a, cloudI: 0.55, stars: 1, moon: 1,
-    },
     {
       e: -0.06, zenith: 0x3b2f7a, horizon: 0xff9fb8, below: 0x5a4a8a, sun: 0xff8fa8,
       light: 0xffa8c0, lightI: 0.75, sky: 0xb49ae0, ground: 0x3a3058, hemiI: 0.75, water: 0x4a6ab0, waterGlow: 0x6a4a90,

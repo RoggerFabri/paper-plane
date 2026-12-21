@@ -21,7 +21,7 @@ Built with three.js, bundled into a single classic script by esbuild and package
   - Islands: fly through golden rings over villages, forests, fields and open water. Light ripples across the waves as cloud shadows drift over the islands and sea. White surf breaks along the beaches in turquoise shallows. Look for colourful sailboats, fishing boats with fading wakes and seagulls circling the boats and coastal villages.
   - Candy Kingdom: glide over soda lakes and gingerbread villages with spinning pinwheel windmills. Look for cherry-topped soft-serve peaks, giant gummy bears on high ground, candy castles on the flats and hot-air balloons below the daytime rainbow. The forests mix swaying lollipops, cotton-candy trees, ice-cream cones, gumdrops and candy canes. Fly a pink plane with a rainbow trail through donut rings that burst into sprinkle confetti.
 - Small flocks of birds (Islands) or butterflies (Candy Kingdom).
-- Choose **Time** on the title or pause menu for a 10- or 30-minute day-night cycle, or stay at sunset, noon or night. Both scenes share the setting and remember it between launches. Watch the moving sun, twilight colours, stars, moon and the occasional shooting star.
+- Choose **Time** on the title or pause menu. Islands has a 10- or 30-minute day–night cycle or fixed sunset, noon or night. Candy Kingdom has fixed noon and sunset only. Each scene remembers its own choice.
 - Generative music (calm pads and bells on Islands, a music-box arpeggio in the Candy Kingdom), speed-following wind, and a chime or a bubbly pop for each ring (Web Audio, no files). Music and sounds can be switched off.
 - Terrain avoidance: the plane climbs over land ahead and slides around giant candy canes in Candy Kingdom.
 - Mouse or arrow keys work in a desktop browser.
@@ -40,7 +40,7 @@ npm test            # node --test tests/
 npm run serve       # build and serve dist/ on http://localhost:5173 (add ?debug for fps and draw calls)
 ```
 
-Testing helpers in the browser: `?scene=islands|candy` picks the scene, `?day=<seconds>` sets the day length, `?phase=<0..1>` the time of day (0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight), `?aa=0` turns antialiasing off.
+Testing helpers in the browser: `?scene=islands|candy` picks the scene and `?aa=0` turns antialiasing off. In Islands, `?day=<seconds>` sets the day length and `?phase=<0..1>` sets the starting time (0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight). In Candy Kingdom, `?phase=0.25` selects noon and `?phase=0.49` selects sunset.
 
 A scene is one entry in src/scenes.js: its sky colours through the day, either an island kit and layout (islands on open water, built in src/landscape.js) or a ground (height, colour, props and their placement: continuous land with lakes, drawn by src/landmass.js), plus clouds, mountains, ring style, trail, plane colours, creatures and sound style. Far-away tiles draw fewer props and lower-detail clouds to save triangles on the TV.
 
