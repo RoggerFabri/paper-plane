@@ -157,7 +157,8 @@ function ocean(time, coast) {
 
 // Instanced props on a tile grid around the player; tiles are seeded by coordinates, so the world is stable.
 // far: { variants, ring }: tiles `ring` or more tiles away (deep in the haze) use these cheaper variants instead,
-// one per variant, same layout. An item with a `ring` is only drawn in tiles at most that many tiles away.
+// one per variant, same layout; setLodMul scales that ring. An item with a `ring` is only drawn in tiles at most
+// that many tiles away.
 class TiledProps {
   constructor(parent, { tileSize, radius, salt, variants, material, place, far = null, capacity = (radius * 2 + 1) ** 2 * 3 }) {
     Object.assign(this, { tileSize, radius, salt, place });
@@ -171,8 +172,15 @@ class TiledProps {
     this.meshes = variants.map(instance);
     this.farMeshes = far ? far.variants.map(instance) : this.meshes;
     this.farRing = far ? far.ring : Infinity;
+    this.lodMul = 1;
     this.centre = null;
     this.items = []; // what is currently placed: { variant, position, angle, scale }, for ground queries
+  }
+
+  setLodMul(mul) {
+    if (mul === this.lodMul) return;
+    this.lodMul = mul;
+    this.centre = null; // place the tiles again on the next update
   }
 
   update(x, z) {
@@ -188,7 +196,7 @@ class TiledProps {
       for (let tx = cx - this.radius; tx <= cx + this.radius; tx++) {
         const rand = rng(hash2(tx, tz, this.salt));
         const ring = Math.max(Math.abs(tx - cx), Math.abs(tz - cz));
-        const set = ring >= this.farRing ? this.farMeshes : this.meshes;
+        const set = ring >= this.farRing * this.lodMul ? this.farMeshes : this.meshes;
         for (const item of this.place(rand, tx * this.tileSize, tz * this.tileSize, this.tileSize)) {
           if (item.ring !== undefined && ring > item.ring) continue;
           const m = set[item.variant];
@@ -406,6 +414,17 @@ export class World {
       },
     });
     this.coast = new Coast(this.land, near.map(shoreProfile));
+  }
+
+  // Applies the graphics quality to the live world: far-variant distance and the share of stars and belt rocks.
+  setQuality({ lodMul, density }) {
+    if (this.space) {
+      this.space.setDensity(density);
+      return;
+    }
+    this.land.setLodMul(lodMul);
+    this.clouds.setLodMul(lodMul);
+    this.stars.geometry.setDrawRange(0, Math.floor(this.stars.geometry.attributes.position.count * density));
   }
 
   // Height of the land (world y) at (x, z): the terrain (land scenes) and the islands or props placed around the

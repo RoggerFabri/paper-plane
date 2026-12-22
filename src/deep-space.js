@@ -517,6 +517,8 @@ function belt(rand) {
       tint: tint < 0.33 ? 0x9a8468 : tint < 0.66 ? 0x8d8175 : 0x767c86,
     });
   }
+  // Every other rock first, so drawing only the first half thins the whole belt instead of cutting it short.
+  items.splice(0, items.length, ...items.filter((_, i) => i % 2 === 0), ...items.filter((_, i) => i % 2 === 1));
   const mesh = new THREE.InstancedMesh(rockGeo, basic(), items.length);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false; // instance positions live outside the unit geometry's bounds
@@ -553,7 +555,8 @@ export function createDeepSpace(root) {
   const rand = rng(0x5d3e55);
   const backdrop = new THREE.Group();
   backdrop.name = 'deep-space-backdrop';
-  backdrop.add(skyDome(), starField(rand), ...solarSystem());
+  const stars = starField(rand);
+  backdrop.add(skyDome(), stars, ...solarSystem());
   root.add(backdrop);
 
   const moonMesh = moon(rand);
@@ -576,13 +579,15 @@ export function createDeepSpace(root) {
     extent: earthExtent,
     radius: Math.ceil(earthExtent * 4) / 4,
   });
-  for (const it of items) bodies.push({ x: it.pos.x, y: it.pos.y, z: it.pos.z, radius: it.radius, extent: it.extent });
+  const planets = bodies.length;
+  const rocks = items.map((it) => ({ x: it.pos.x, y: it.pos.y, z: it.pos.z, radius: it.radius, extent: it.extent }));
+  bodies.push(...rocks);
 
   // Tumble only: positions and scales never move, so the collision radii above stay true.
   const dummy = new THREE.Object3D();
   const quat = new THREE.Quaternion();
   function update(time) {
-    for (let i = 0; i < items.length; i++) {
+    for (let i = 0; i < beltMesh.count; i++) {
       const it = items[i];
       quat.setFromAxisAngle(it.axis, it.phase + time * it.speed);
       dummy.position.copy(it.pos);
@@ -595,5 +600,14 @@ export function createDeepSpace(root) {
   }
   update(0);
 
-  return { backdrop, bodies, update };
+  // Draws the first `density` share of the stars and belt rocks. A rock that isn't drawn mustn't nudge
+  // the plane either, so the bodies follow.
+  function setDensity(density) {
+    beltMesh.count = Math.floor(items.length * density);
+    bodies.length = planets;
+    for (let i = 0; i < beltMesh.count; i++) bodies.push(rocks[i]);
+    stars.geometry.setDrawRange(0, Math.floor(stars.geometry.attributes.position.count * density));
+  }
+
+  return { backdrop, bodies, update, setDensity };
 }

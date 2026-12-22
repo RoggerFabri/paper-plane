@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { World } from './world.js';
 import { launchClock, nextTimeMode, applyTimeMode, timeLabel as modeTimeLabel } from './clock.js';
+import { QUALITY_LEVELS, levelEffects, loadQuality, saveQuality } from './quality.js';
 import { SCENES, SCENE_ORDER } from './scenes.js';
 import { createScenePicker } from './scene-picker.js';
 import { controlCopy } from './control-help.js';
@@ -42,8 +43,12 @@ addEventListener('error', (e) => report('error', { message: e.message, src: e.fi
 
 // ---------------------------------------------------------------- scene
 const antialias = launch.aa !== false && query.get('aa') !== '0';
+// Graphics quality: launch param, then ?quality=, then the menu's stored choice, then Medium. One object,
+// changed in place, so everything that reads it sees the current level.
+const startLevel = [launch.quality, query.get('quality')].find((level) => QUALITY_LEVELS.includes(level)) ?? loadQuality(localStorage);
+const quality = { level: startLevel, ...levelEffects(startLevel) };
 const renderer = new THREE.WebGLRenderer({ antialias, powerPreference: 'high-performance' });
-renderer.setPixelRatio(1);
+renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
@@ -75,6 +80,14 @@ let balloons = SCENES[sceneId].balloons ? new Balloons(scene) : null;
 const onLand = (x, z) => world.groundHeight(x, z) > 0;
 let boats = SCENES[sceneId].boats ? new Boats(scene, onLand) : null;
 let gulls = boats ? new Gulls(scene, boats, world.land) : null;
+// Far-variant distance and crowd density of the current world; run again whenever a scene is built.
+function applyWorldQuality() {
+  world.setQuality(quality);
+  birds?.setDensity(quality.density);
+  balloons?.setDensity(quality.density);
+  gulls?.setDensity(quality.density);
+}
+applyWorldQuality();
 const plane = createPlaneMesh(SCENES[sceneId].plane);
 scene.add(plane);
 // Soft blob shadow on water or ground, shown on approach and skims: from the chase camera
@@ -126,6 +139,16 @@ function toggleZen(button) {
   else if (state !== 'title') rings.reset(flight); // the course resumes from the live flight, never a reset of it
   report('zen', { on: zenMode });
 }
+const qualityLabel = () => `Quality: ${quality.level[0].toUpperCase()}${quality.level.slice(1)}`;
+function cycleQuality(button) {
+  const level = QUALITY_LEVELS[(QUALITY_LEVELS.indexOf(quality.level) + 1) % QUALITY_LEVELS.length];
+  Object.assign(quality, { level }, levelEffects(level));
+  saveQuality(localStorage, level);
+  renderer.setPixelRatio(quality.pixelRatio); // also resizes the drawing buffer
+  applyWorldQuality();
+  button.textContent = qualityLabel();
+  report('quality', { quality: level });
+}
 
 const scenePicker = createScenePicker(SCENE_ORDER.map((id) => [id, SCENES[id].name]), sceneId, setScene);
 
@@ -152,6 +175,7 @@ function setScene(id) {
   boats = SCENES[sceneId].boats ? new Boats(scene, onLand) : null;
   gulls?.dispose();
   gulls = boats ? new Gulls(scene, boats, world.land) : null;
+  applyWorldQuality();
   sound.setStyle(SCENES[sceneId].sound);
   spawnFlight();
   // The neighbourhood is far from wherever the old world left the plane: snap the chase camera
@@ -193,7 +217,7 @@ function exitApp() {
 // Deep Space has a single fixed time, so its menu has no Time button at all.
 const timeRow = () => (hasTimeModes() ? [[timeLabel(), nextTime]] : []);
 const menuOptions = () => [
-  scenePicker.element, ...tiltButton(), [zenLabel(), toggleZen], ...timeRow(),
+  scenePicker.element, ...tiltButton(), [zenLabel(), toggleZen], [qualityLabel(), cycleQuality], ...timeRow(),
   [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds],
 ];
 const MENUS = {
@@ -527,20 +551,20 @@ function frame(now) {
 }
 
 setInterval(() => report('status', {
-  state, scene: sceneId, fps, source: input.source, stalled: input.stalled, antialias, phase: +world.phase.toFixed(3),
+  state, scene: sceneId, fps, source: input.source, stalled: input.stalled, antialias, quality: quality.level, phase: +world.phase.toFixed(3),
   calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
   bank: +input.bank.toFixed(2), pitch: +input.pitch.toFixed(2), throttle: +input.throttle.toFixed(2),
 }), 5000);
 
 if (debug) window.__game = {
-  flight, rings, input, camera, sound,
+  flight, rings, input, camera, sound, quality,
   get world() { return world; },
   get birds() { return birds; },
   get boats() { return boats; },
   get gulls() { return gulls; },
   state: () => ({ state }),
 };
-report('launch', { launch, ua: navigator.userAgent, antialias, scene: sceneId });
+report('launch', { launch, ua: navigator.userAgent, antialias, quality: quality.level, scene: sceneId });
 placeCamera(0);
 showMenu('title');
 requestAnimationFrame(frame);

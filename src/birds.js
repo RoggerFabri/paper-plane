@@ -158,6 +158,11 @@ export class Birds {
     this._matrix = new THREE.Matrix4();
   }
 
+  // Draws the first `density` share of the creatures.
+  setDensity(density) {
+    this.mesh.count = Math.floor(BIRD_COUNT * density);
+  }
+
   // Puts a flock at a random spot at the given distance range, within `spread` radians of the player's direction.
   place(flock, focus, minDist, maxDist, spread) {
     const a = Math.atan2(-this.fx, -this.fz) + rand(-spread, spread);   // bearing, 0 = towards -Z

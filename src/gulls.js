@@ -43,6 +43,7 @@ export class Gulls {
     this.fishing = boats.items.filter(b => !b.isSailboat);
     this.time = { value: 0 };
     this.bird = new THREE.Object3D();
+    this.flockSize = FLOCK_SIZE;
     // At most two small islands per tile. Submit only the active flocks.
     const count = FLOCK_SIZE * (this.fishing.length + 2 * (2 * land.radius + 1) ** 2);
     const geo = gullGeometry();
@@ -65,11 +66,16 @@ export class Gulls {
     scene.add(this.mesh);
   }
 
+  // Thins every flock rather than capping the total, which would empty the islands on one side of the player.
+  setDensity(density) {
+    this.flockSize = Math.round(FLOCK_SIZE * density);
+  }
+
   circle(anchor, radius, altitude, phase) {
     const { bird, mesh } = this;
     const direction = phase < 0 ? -1 : 1;
     const angle = phase + direction * this.time.value * Math.min(0.58, 14 / radius);
-    for (let i = 0; i < FLOCK_SIZE; i++) {
+    for (let i = 0; i < this.flockSize; i++) {
       const a = angle + i * 2.2;
       const r = radius * (0.9 + 0.1 * i);
       bird.position.set(anchor.x + Math.sin(a) * r, altitude + 2 * i + Math.sin(a * 2), anchor.z + Math.cos(a) * r);

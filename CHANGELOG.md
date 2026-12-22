@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [Unreleased]
+
+### Added
+
+- Quality: Low/Medium/High in the title and pause menus, so weaker TVs can hold 60 fps. Low renders at three quarters of the resolution, switches to plainer distant scenery sooner and draws fewer stars, rocks, creatures and balloons; High keeps detail further out. Medium is the default, the choice is remembered, and `?quality=` overrides it for one visit.
+
 ## [0.7.0] - 2026-12-21
 
 ### Added

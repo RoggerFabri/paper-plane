@@ -72,6 +72,11 @@ export class Balloons {
     this._up = new THREE.Vector3(0, 1, 0);
   }
 
+  // Draws the first `density` share of each colour's balloons.
+  setDensity(density) {
+    for (const m of this.meshes) m.count = Math.floor(PER_VARIANT * density);
+  }
+
   place(b, focus, min, max) {
     const a = Math.random() * Math.PI * 2;
     const d = min + Math.random() * (max - min);
