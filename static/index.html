@@ -37,6 +37,9 @@
     .panel { text-align: center; text-shadow: 0 3px 14px rgba(30, 20, 60, 0.5); margin: auto; padding: 24px 12px; }
     #title { margin: 0; font-size: 120px; font-weight: 800; letter-spacing: 0.02em; }
     #subtitle { margin: 8px 0 40px; font-size: 34px; opacity: 0.92; }
+    /* Pinned to the corner, not in the panel flow: the title menu is tall and the stamp must
+       stay on screen at any viewport. */
+    #version { position: fixed; right: 22px; bottom: 14px; margin: 0; font-size: 18px; opacity: 0.5; letter-spacing: 0.08em; }
     #buttons { display: flex; flex-direction: column; align-items: center; gap: 14px; }
     #buttons button { min-width: 420px; padding: 18px 36px; border: 3px solid rgba(255, 255, 255, 0.7); border-radius: 48px; background: rgba(255, 255, 255, 0.12); color: #fff; font-family: inherit; font-size: 34px; font-weight: 600; line-height: 1; cursor: pointer; outline: none; }
     #buttons button:focus, #buttons button:hover { background: #ffc83d; border-color: #ffc83d; color: #3a2a10; text-shadow: none; }
@@ -90,6 +93,7 @@
       <p id="subtitle"></p>
       <div id="buttons"></div>
       <p id="help" aria-live="polite"></p>
+      <p id="version" hidden></p>
     </div>
   </div>
   <script src="vendor/webOSTV.js"></script>

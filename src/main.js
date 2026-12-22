@@ -41,6 +41,19 @@ setInterval(() => {
 }, 2000);
 addEventListener('error', (e) => report('error', { message: e.message, src: e.filename, line: e.lineno }));
 
+// The release tag the build was stamped with (CI writes dist/appinfo.json); the title menu shows it.
+let appVersionText = '';
+fetch('./appinfo.json')
+  .then((r) => r.json())
+  .then((j) => {
+    appVersionText = `v${j.version}`;
+    if (state === 'title') {
+      $('version').textContent = appVersionText;
+      $('version').hidden = false;
+    }
+  })
+  .catch(() => {});
+
 // ---------------------------------------------------------------- scene
 const antialias = launch.aa !== false && query.get('aa') !== '0';
 // Graphics quality: launch param, then ?quality=, then the menu's stored choice, then Medium. One object,
@@ -270,6 +283,9 @@ function showMenu(name) {
   const m = MENUS[name]();
   $('title').textContent = m.title;
   $('subtitle').textContent = m.subtitle;
+  const version = $('version');
+  version.textContent = name === 'title' ? appVersionText : '';
+  version.hidden = !version.textContent;
   $('help').textContent = controlCopy(controlFlags()).help;
   timeButton = null;
   pitchButton = null;
