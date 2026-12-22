@@ -22,6 +22,7 @@ import { SPACE_LANDMARKS } from './deep-space.js';
 import { createReveals, updateReveals } from './landmark-reveal.js';
 import { createSpeedFade, stepSpeedFade } from './speed-fade.js';
 import { SoundScape } from './audio.js';
+import { createFrameStats } from './frame-stats.js';
 
 const launch = JSON.parse(window.webOSSystem?.launchParams || window.PalmSystem?.launchParams || '{}');
 const query = new URLSearchParams(location.search);
@@ -466,6 +467,7 @@ document.addEventListener('visibilitychange', () => {
     if (state === 'play') pause();
     input.motion.stop();
     sound.suspend();
+    skipFrameSample = true;
   } else {
     input.motion.start();
     sound.start();
@@ -532,9 +534,14 @@ let last = performance.now();
 let frames = 0;
 let fpsAt = last;
 let fps = 0;
+const frameStats = createFrameStats();
+// The first interval after the app was hidden spans the whole absence, which is not a slow frame.
+let skipFrameSample = false;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
+  if (!skipFrameSample) frameStats.add(now - last);
+  skipFrameSample = false;
   last = now;
   input.update(now);
   if (state !== 'pause') {
@@ -600,6 +607,8 @@ function frame(now) {
 setInterval(() => report('status', {
   state, scene: sceneId, fps, source: input.source, stalled: input.stalled, antialias, quality: quality.level, phase: +world.phase.toFixed(3),
   calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+  // Since the last report: p95 frame time in ms, frames over 16.7 ms and over 33.3 ms, and frames seen.
+  ...frameStats.take(),
   bank: +input.bank.toFixed(2), pitch: +input.pitch.toFixed(2), throttle: +input.throttle.toFixed(2),
 }), 5000);
 
