@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [Unreleased]
+
+### Removed
+
+- The title menu tagline; the menu opens straight on the title and the Fly button.
+
 ## [0.9.1] - 2026-12-22
 
 ### Added
