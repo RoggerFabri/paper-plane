@@ -9,20 +9,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Quality, Language, Time, Up/Down, Music and Sounds moved from the title and pause menus into an **Options** menu with a Back button.
 
-## [0.9.4] - 2026-12-22
-
-### Changed
-
-- The title screen flies a predefined gentle weave instead of circling right forever.
-### Added
-
-- A Language button in the title and pause menus cycles English and Brazilian Portuguese, remembers the choice, and relabels the whole menu at once.
-
 ## [0.9.5] - 2026-12-22
 
 ### Changed
 
 - The speed bar moved to the bottom centre, shrank, went pale, dims while idle and hides in Zen Mode.
+
+## [0.9.4] - 2026-12-22
+
+### Changed
+
+- The title screen flies a predefined gentle weave instead of circling right forever.
+
+### Added
+
+- A Language button in the title and pause menus cycles English and Brazilian Portuguese, remembers the choice, and relabels the whole menu at once.
 
 ## [0.9.3] - 2026-12-22
 

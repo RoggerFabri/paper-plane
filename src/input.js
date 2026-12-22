@@ -57,12 +57,12 @@ export class Input {
   onKey(e, down) {
     if (down && (e.keyCode === 461 || e.key === 'Escape' || e.key === 'Backspace')) {
       e.preventDefault();
-      this.fire('back');
+      if (!e.repeat) this.fire('back'); // a held key must not walk on through the menus
       return;
     }
     if (down && (e.keyCode === 13 || e.key === ' ')) {
       e.preventDefault();
-      this.fire('ok');
+      if (!e.repeat) this.fire('ok');
       return;
     }
     if (down) this.keys.add(e.key);

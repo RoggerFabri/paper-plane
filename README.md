@@ -16,7 +16,7 @@ Built with three.js, bundled into a single classic script by esbuild and package
 
 ## Features
 
-- Magic Remote motion controls: roll to bank and turn, tip up or down to climb or dive, wheel for speed, OK to re-centre, Back to pause. Up/Down can be inverted from the menu.
+- Magic Remote motion controls: roll to bank and turn, tip up or down to climb or dive, wheel for speed, OK to re-centre, Back to pause. Up/Down can be inverted from Options.
 - Three scenes, picked from the menu and remembered:
   - Islands: fly through golden rings over villages, forests, fields and open water. Light ripples across the waves as cloud shadows drift over the islands and sea. White surf breaks along the beaches in turquoise shallows. Look for colourful sailboats, fishing boats with fading wakes and seagulls circling the boats and coastal villages.
   - Candy Kingdom: glide over soda lakes and gingerbread villages with spinning pinwheel windmills. Look for cherry-topped soft-serve peaks, giant gummy bears on high ground, candy castles on the flats and hot-air balloons below the daytime rainbow. The forests mix swaying lollipops, cotton-candy trees, ice-cream cones, gumdrops and candy canes. Fly a pink plane with a rainbow trail through donut rings that burst into sprinkle confetti.
