@@ -171,19 +171,49 @@ function ocean(time, coast) {
 export const GROW = 1.2;
 const growEase = (t) => 1 - (1 - Math.min(1, t / GROW)) ** 3;
 
+// World units added around every instance's bounding sphere before it is tested against the view.
+const CULL_MARGIN = 10;
+
+// A variant's bounding sphere in its own space, covering all the given geometries (its near and far shapes) and
+// what the shaders move: swaying tips lean, and vertices with a pivot turn about the hub at (0, pivot).
+export function propBounds(geometries) {
+  const box = new THREE.Box3();
+  for (const geo of geometries) {
+    geo.computeBoundingBox();
+    box.union(geo.boundingBox);
+  }
+  const center = box.getCenter(new THREE.Vector3());
+  let radius = 0;
+  for (const geo of geometries) {
+    const { position, sway, pivot } = geo.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+      const hub = pivot?.getX(i) ?? 0;
+      let reach = hub > 0
+        ? Math.hypot(Math.hypot(center.x, center.y - hub) + Math.hypot(x, y - hub), z - center.z)
+        : Math.hypot(x - center.x, y - center.y, z - center.z);
+      // The wind shader adds sway on x and 0.6 of it on z.
+      if (sway) reach += Math.abs(sway.getX(i)) * Math.hypot(1, 0.6);
+      radius = Math.max(radius, reach);
+    }
+  }
+  return new THREE.Sphere(center, radius);
+}
+
 // Instanced props on a tile grid around the player; tiles are seeded by coordinates, so the world is stable.
 // far: { variants, ring } or { variants, distance }: cheaper variants, one per variant, same layout. With `ring`
 // they stand in tiles that many or more tiles away (deep in the haze) and setLodMul scales the ring; with
-// `distance` each instance takes them by its own distance from the eye (see relod) and setLodMul can only shorten
-// that. An item with a `ring` is only drawn in tiles at most that many tiles away, and one that gets unlocked as
-// the player closes in grows in over GROW seconds (see tick).
+// `distance` each instance takes them by its own distance from the eye and setLodMul can only shorten that.
+// An item with a `ring` is only drawn in tiles at most that many tiles away, and one that gets unlocked as the
+// player closes in grows in over GROW seconds (see tick).
+// update and tick keep what is placed; draw copies it into the instance buffers the GPU reads.
 export class TiledProps {
   constructor(parent, { tileSize, radius, salt, variants, material, place, far = null, capacity = (radius * 2 + 1) ** 2 * 3 }) {
     Object.assign(this, { tileSize, radius, salt, place });
     const instance = (geo) => {
       const m = new THREE.InstancedMesh(geo, material, capacity);
       m.count = 0;
-      m.frustumCulled = false;
+      m.frustumCulled = false; // draw culls instance by instance
       parent.add(m);
       return m;
     };
@@ -191,11 +221,17 @@ export class TiledProps {
     this.farMeshes = far ? far.variants.map(instance) : this.meshes;
     this.farRing = far?.ring ?? Infinity;
     this.farDistance = far?.distance ?? null;
-    this.spread = []; // with `distance`: what is placed, { variant, position, matrix, far }, for relod to share out
-    this.stale = false; // the meshes do not show `spread` yet
+    this.bounds = variants.map((geo, i) => propBounds(far ? [geo, far.variants[i]] : [geo]));
+    // Per mesh, the slots [from, to) the current draw rewrote.
+    const batch = (mesh) => ({ mesh, from: Infinity, to: 0 });
+    this.batches = this.meshes.map(batch);
+    this.farBatches = far ? this.farMeshes.map(batch) : this.batches;
+    this.allBatches = far ? [...this.batches, ...this.farBatches] : this.batches;
     this.lodMul = 1;
     this.centre = null;
     this.items = []; // what is currently placed: { variant, position, angle, scale }, for ground queries
+    this.placed = []; // the same for drawing: { variant, position, offset (into matrices), sphere, batch, farBatch, far }
+    this.matrices = new Float32Array(capacity * 16);
     this.ringKeys = new Set(); // the ring-limited items in that placement
     this.growing = []; // those still rising; their items entry's scale follows what is drawn
   }
@@ -216,89 +252,108 @@ export class TiledProps {
     this.ringKeys = new Set();
     this.growing = [];
     this.centre = [cx, cz];
-    for (const m of this.meshes) m.count = 0;
-    for (const m of this.farMeshes) m.count = 0;
     this.items = [];
-    // Instances that stay keep their detail, so a tile crossing does not undo the hysteresis.
-    const wasFar = new Map(this.spread.map((s) => [`${s.position.x},${s.position.z}`, s.far]));
-    this.spread = [];
-    this.stale = this.farDistance !== null;
+    // With distance detail, instances that stay keep theirs: a tile crossing does not undo the hysteresis.
+    const detail = (position) => `${position.x},${position.z}`;
+    const wasFar = this.farDistance === null ? null : new Map(this.placed.map((p) => [detail(p.position), p.far]));
+    this.placed = [];
     const matrix = new THREE.Matrix4();
     for (let tz = cz - this.radius; tz <= cz + this.radius; tz++) {
       for (let tx = cx - this.radius; tx <= cx + this.radius; tx++) {
         const rand = rng(hash2(tx, tz, this.salt));
         const ring = Math.max(Math.abs(tx - cx), Math.abs(tz - cz));
-        const set = ring >= this.farRing * this.lodMul ? this.farMeshes : this.meshes;
+        const batches = ring >= this.farRing * this.lodMul ? this.farBatches : this.batches;
         for (const item of this.place(rand, tx * this.tileSize, tz * this.tileSize, this.tileSize)) {
           if (item.ring !== undefined && ring > item.ring) continue;
-          const m = set[item.variant];
           const placed = { variant: item.variant, position: item.position, scale: item.scale, angle: 2 * Math.atan2(item.rotation.y, item.rotation.w) };
           this.items.push(placed);
-          if (this.farDistance !== null) {
-            const composed = new THREE.Matrix4().compose(item.position, item.rotation, item.scale);
-            this.spread.push({ variant: item.variant, position: item.position, matrix: composed, far: wasFar.get(`${item.position.x},${item.position.z}`) });
-            continue;
-          }
+          const record = {
+            variant: item.variant, position: item.position, offset: this.placed.length * 16, sphere: new THREE.Sphere(),
+            batch: batches[item.variant],
+            farBatch: wasFar && this.farBatches[item.variant],
+            far: wasFar?.get(detail(item.position)),
+          };
+          this.placed.push(record);
           if (item.ring !== undefined) {
             const key = `${item.variant}:${Math.round(item.position.x)}:${Math.round(item.position.z)}`;
             this.ringKeys.add(key);
             const t = shown ? ages.get(key) ?? (shown.has(key) ? GROW : 0) : GROW;
             if (t < GROW) {
               placed.scale = new THREE.Vector3();
-              const grow = { key, t, placed, full: item.scale, rotation: item.rotation, mesh: m, index: m.count++ };
+              const grow = { key, t, placed, full: item.scale, rotation: item.rotation, record };
               this.growing.push(grow);
-              this.drawGrowing(grow, matrix);
+              this.placeGrowing(grow, matrix);
               continue;
             }
           }
-          matrix.compose(item.position, item.rotation, item.scale);
-          m.setMatrixAt(m.count++, matrix);
+          this.store(record, matrix.compose(item.position, item.rotation, item.scale));
         }
       }
     }
-    for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
-    for (const m of this.farMeshes) m.instanceMatrix.needsUpdate = true;
   }
 
-  // Distance LOD only: shares the placed instances between the full and far meshes for an eye at `eye`.
-  // Writes nothing unless an instance changed detail or the tiles were placed again.
-  relod(eye) {
-    const threshold = this.farDistance * Math.min(1, this.lodMul);
-    let changed = this.stale;
-    for (const s of this.spread) {
-      const far = isFar(eye.distanceTo(s.position), s.far, threshold);
-      if (far === s.far) continue;
-      s.far = far;
-      changed = true;
+  // Keeps an instance's matrix and the sphere it is culled by.
+  store(record, matrix) {
+    if (record.offset + 16 > this.matrices.length) {
+      const bigger = new Float32Array(this.matrices.length * 2);
+      bigger.set(this.matrices);
+      this.matrices = bigger;
     }
-    if (!changed) return;
-    this.stale = false;
-    const meshes = [...this.meshes, ...this.farMeshes];
-    for (const m of meshes) m.count = 0;
-    for (const s of this.spread) {
-      const m = (s.far ? this.farMeshes : this.meshes)[s.variant];
-      m.setMatrixAt(m.count++, s.matrix);
-    }
-    for (const m of meshes) m.instanceMatrix.needsUpdate = true;
+    matrix.toArray(this.matrices, record.offset);
+    record.sphere.copy(this.bounds[record.variant]).applyMatrix4(matrix);
+    record.sphere.radius += CULL_MARGIN;
   }
 
-  drawGrowing({ t, placed, full, rotation, mesh, index }, matrix) {
+  placeGrowing({ t, placed, full, rotation, record }, matrix) {
     placed.scale.copy(full).multiplyScalar(growEase(t));
-    mesh.setMatrixAt(index, matrix.compose(placed.position, rotation, placed.scale));
+    this.store(record, matrix.compose(placed.position, rotation, placed.scale));
   }
 
-  // Advances the props still growing in; writes nothing when there are none.
+  // Advances the props still growing in.
   tick(dt) {
     if (!this.growing.length) return;
     const matrix = new THREE.Matrix4();
     let left = 0;
     for (const grow of this.growing) {
       grow.t += dt;
-      this.drawGrowing(grow, matrix);
-      grow.mesh.instanceMatrix.needsUpdate = true;
+      this.placeGrowing(grow, matrix);
       if (grow.t < GROW) this.growing[left++] = grow;
     }
     this.growing.length = left;
+  }
+
+  // Packs the instances the frustum can see to the front of their meshes' buffers, choosing the detail by the
+  // distance from `eye` where the props ask for it. Without a frustum everything placed is drawn. Only the slots
+  // whose content changed are uploaded.
+  draw(frustum = null, eye = null) {
+    const threshold = this.farDistance * Math.min(1, this.lodMul);
+    for (const batch of this.allBatches) {
+      batch.mesh.count = 0;
+      batch.from = Infinity;
+      batch.to = 0;
+    }
+    const source = this.matrices;
+    for (const p of this.placed) {
+      if (p.farBatch && eye) p.far = isFar(eye.distanceTo(p.position), p.far, threshold);
+      if (frustum && !frustum.intersectsSphere(p.sphere)) continue;
+      const batch = p.far ? p.farBatch : p.batch;
+      const slot = batch.mesh.count++;
+      const drawn = batch.mesh.instanceMatrix.array;
+      let changed = false;
+      for (let i = slot * 16, j = p.offset, end = i + 16; i < end; i++, j++) {
+        if (drawn[i] === source[j]) continue;
+        drawn[i] = source[j];
+        changed = true;
+      }
+      if (!changed) continue;
+      batch.from = Math.min(batch.from, slot);
+      batch.to = slot + 1;
+    }
+    for (const { mesh, from, to } of this.allBatches) {
+      if (!to) continue;
+      mesh.instanceMatrix.addUpdateRange(from * 16, (to - from) * 16);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 }
 
@@ -321,6 +376,8 @@ export class World {
     this.look = createLook();
     this.sunDir = new THREE.Vector3();
     this.moonDir = new THREE.Vector3();
+    this.frustum = new THREE.Frustum();
+    this.viewProjection = new THREE.Matrix4();
     this.daylight = 1;
     scene.background = new THREE.Color();
     if (def.space) {
@@ -645,8 +702,17 @@ export class World {
     this.land.tick(dt);
     this.coast?.update();
     this.clouds.update(focus.x, focus.z);
-    this.clouds.relod(camera.position);
+    this.drawProps(camera);
     this.updateNearClouds(camera);
+  }
+
+  // Submits only the props and clouds the camera can see; all of them stay placed for ground queries.
+  drawProps(camera) {
+    camera.updateMatrixWorld(); // the renderer has not run yet this frame
+    this.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.viewProjection, camera.coordinateSystem);
+    this.land.draw(this.frustum);
+    this.clouds.draw(this.frustum, camera.position);
   }
 
   // Give each near cluster its own pooled mesh so the renderer can depth-sort it.

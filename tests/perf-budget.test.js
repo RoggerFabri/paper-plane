@@ -11,13 +11,11 @@ import { Rings } from '../src/rings.js';
 import { createPlaneMesh, createTrails } from '../src/plane.js';
 import { levelEffects } from '../src/quality.js';
 
-// The reference G3 budget in the README. Counting every submitted mesh without three.js's per-object
-// camera culling is conservative; mesh count is a draw-call proxy, not measured GPU timing or a
-// guarantee of 60 fps.
+// The reference G3 budget in the README. Props and clouds count as the world culls them for the camera; every
+// other mesh counts whether or not three.js would cull it, which is conservative. Mesh count is a draw-call
+// proxy, not measured GPU timing or a guarantee of 60 fps.
 const MAX_TRIANGLES = 80_000;
 const MAX_MESHES = 1_000;
-// Candy's live frame is already over the triangle budget. These ceilings only stop it growing further.
-const OVER_BUDGET = { candy: { low: 81_000, medium: 90_000, high: 90_000 } };
 
 function frameCounts(scene) {
   let triangles = 0;
@@ -121,7 +119,6 @@ for (const id of SCENE_ORDER) {
   for (const level of ['low', 'medium', 'high']) {
     test(`${id} at ${level}: a live frame stays within the reference triangle and mesh budgets`, (t) => {
       const frame = liveFrame(SCENES[id], level);
-      const ceiling = OVER_BUDGET[id]?.[level] ?? MAX_TRIANGLES;
       let worst = { triangles: 0, meshes: 0 };
       try {
         // Seeded tiles around the origin, across positive/negative tile transitions and farther away,
@@ -132,7 +129,7 @@ for (const id of SCENE_ORDER) {
               const { triangles, meshes } = frame.render(x, z, heading, phase);
               const at = `${id} ${level} phase ${phase} at (${x}, ${z}) heading ${heading.toFixed(2)}`;
               assert.ok(triangles > 0 && meshes > 0, `${at}: no geometry generated`);
-              assert.ok(triangles <= ceiling, `${at}: ${triangles} triangles > ${ceiling}`);
+              assert.ok(triangles <= MAX_TRIANGLES, `${at}: ${triangles} triangles > ${MAX_TRIANGLES}`);
               assert.ok(meshes <= MAX_MESHES, `${at}: ${meshes} meshes > ${MAX_MESHES}`);
               worst = { triangles: Math.max(worst.triangles, triangles), meshes: Math.max(worst.meshes, meshes) };
             }
