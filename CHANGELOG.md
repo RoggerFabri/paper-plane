@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [Unreleased]
+
+### Added
+
+- Brazilian Portuguese: menus, scene names, Time modes and on-screen hints now come in English and pt-BR, picked from the browser or TV language at start-up; `?lang=pt-BR` or `?lang=en` overrides it for one visit.
+
 ## [0.9.2] - 2026-12-22
 
 ### Removed
