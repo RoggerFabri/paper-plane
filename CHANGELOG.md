@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Quality: Low/Medium/High in the title and pause menus, so weaker TVs can hold 60 fps. Low renders at three quarters of the resolution, switches to plainer distant scenery sooner and draws fewer stars, rocks, creatures and balloons; High keeps detail further out. Medium is the default, the choice is remembered, and `?quality=` overrides it for one visit.
 
+### Fixed
+
+- Candy Kingdom villages, castles and other landmarks now grow out of the ground as you approach instead of popping into view.
+
 ## [0.7.0] - 2026-12-21
 
 ### Added

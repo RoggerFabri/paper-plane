@@ -155,11 +155,15 @@ function ocean(time, coast) {
   return mesh;
 }
 
+// Seconds a ring-limited prop takes to rise from nothing once the player gets close enough to unlock it.
+export const GROW = 1.2;
+const growEase = (t) => 1 - (1 - Math.min(1, t / GROW)) ** 3;
+
 // Instanced props on a tile grid around the player; tiles are seeded by coordinates, so the world is stable.
 // far: { variants, ring }: tiles `ring` or more tiles away (deep in the haze) use these cheaper variants instead,
 // one per variant, same layout; setLodMul scales that ring. An item with a `ring` is only drawn in tiles at most
-// that many tiles away.
-class TiledProps {
+// that many tiles away, and one that gets unlocked as the player closes in grows in over GROW seconds (see tick).
+export class TiledProps {
   constructor(parent, { tileSize, radius, salt, variants, material, place, far = null, capacity = (radius * 2 + 1) ** 2 * 3 }) {
     Object.assign(this, { tileSize, radius, salt, place });
     const instance = (geo) => {
@@ -175,6 +179,8 @@ class TiledProps {
     this.lodMul = 1;
     this.centre = null;
     this.items = []; // what is currently placed: { variant, position, angle, scale }, for ground queries
+    this.ringKeys = new Set(); // the ring-limited items in that placement
+    this.growing = []; // those still rising; their items entry's scale follows what is drawn
   }
 
   setLodMul(mul) {
@@ -187,6 +193,11 @@ class TiledProps {
     const cx = Math.floor(x / this.tileSize);
     const cz = Math.floor(z / this.tileSize);
     if (this.centre && this.centre[0] === cx && this.centre[1] === cz) return;
+    // Nothing grows on a first placement or a rebuild (centre reset): it all stands at full size.
+    const shown = this.centre && this.ringKeys;
+    const ages = new Map(shown ? this.growing.map((g) => [g.key, g.t]) : []);
+    this.ringKeys = new Set();
+    this.growing = [];
     this.centre = [cx, cz];
     for (const m of this.meshes) m.count = 0;
     for (const m of this.farMeshes) m.count = 0;
@@ -200,14 +211,46 @@ class TiledProps {
         for (const item of this.place(rand, tx * this.tileSize, tz * this.tileSize, this.tileSize)) {
           if (item.ring !== undefined && ring > item.ring) continue;
           const m = set[item.variant];
+          const placed = { variant: item.variant, position: item.position, scale: item.scale, angle: 2 * Math.atan2(item.rotation.y, item.rotation.w) };
+          this.items.push(placed);
+          if (item.ring !== undefined) {
+            const key = `${item.variant}:${Math.round(item.position.x)}:${Math.round(item.position.z)}`;
+            this.ringKeys.add(key);
+            const t = shown ? ages.get(key) ?? (shown.has(key) ? GROW : 0) : GROW;
+            if (t < GROW) {
+              placed.scale = new THREE.Vector3();
+              const grow = { key, t, placed, full: item.scale, rotation: item.rotation, mesh: m, index: m.count++ };
+              this.growing.push(grow);
+              this.drawGrowing(grow, matrix);
+              continue;
+            }
+          }
           matrix.compose(item.position, item.rotation, item.scale);
           m.setMatrixAt(m.count++, matrix);
-          this.items.push({ variant: item.variant, position: item.position, scale: item.scale, angle: 2 * Math.atan2(item.rotation.y, item.rotation.w) });
         }
       }
     }
     for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
     for (const m of this.farMeshes) m.instanceMatrix.needsUpdate = true;
+  }
+
+  drawGrowing({ t, placed, full, rotation, mesh, index }, matrix) {
+    placed.scale.copy(full).multiplyScalar(growEase(t));
+    mesh.setMatrixAt(index, matrix.compose(placed.position, rotation, placed.scale));
+  }
+
+  // Advances the props still growing in; writes nothing when there are none.
+  tick(dt) {
+    if (!this.growing.length) return;
+    const matrix = new THREE.Matrix4();
+    let left = 0;
+    for (const grow of this.growing) {
+      grow.t += dt;
+      this.drawGrowing(grow, matrix);
+      grow.mesh.instanceMatrix.needsUpdate = true;
+      if (grow.t < GROW) this.growing[left++] = grow;
+    }
+    this.growing.length = left;
   }
 }
 
@@ -551,6 +594,7 @@ export class World {
     this.sun.target.position.copy(focus);
     this.landmass?.update(focus.x, focus.z);
     this.land.update(focus.x, focus.z);
+    this.land.tick(dt);
     this.coast?.update();
     this.clouds.update(focus.x, focus.z);
     this.updateNearClouds(camera);
