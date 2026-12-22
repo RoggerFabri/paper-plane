@@ -20,6 +20,18 @@ const CLOUD_FADE_FAR = 170;
 const CLOUD_FADE_NEAR_SQ = CLOUD_FADE_NEAR ** 2;
 const CLOUD_FADE_FAR_SQ = CLOUD_FADE_FAR ** 2;
 
+// Clouds farther from the camera than this become plain puffs. It is a world distance, not a tile ring: the
+// ring the other props use is off the grid at High. Low quality brings it closer.
+export const CLOUD_LOD_DISTANCE = 900;
+// A cloud changes detail only once it is this far past the threshold, so it cannot flicker on the boundary.
+export const LOD_BAND = 50;
+
+// Whether an instance `distance` away takes the far variant. wasFar is its previous choice, if it had one.
+export function isFar(distance, wasFar, threshold, band = LOD_BAND) {
+  if (wasFar === undefined) return distance > threshold;
+  return distance > (wasFar ? threshold - band : threshold + band);
+}
+
 function skyDome(sunDir) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -160,9 +172,11 @@ export const GROW = 1.2;
 const growEase = (t) => 1 - (1 - Math.min(1, t / GROW)) ** 3;
 
 // Instanced props on a tile grid around the player; tiles are seeded by coordinates, so the world is stable.
-// far: { variants, ring }: tiles `ring` or more tiles away (deep in the haze) use these cheaper variants instead,
-// one per variant, same layout; setLodMul scales that ring. An item with a `ring` is only drawn in tiles at most
-// that many tiles away, and one that gets unlocked as the player closes in grows in over GROW seconds (see tick).
+// far: { variants, ring } or { variants, distance }: cheaper variants, one per variant, same layout. With `ring`
+// they stand in tiles that many or more tiles away (deep in the haze) and setLodMul scales the ring; with
+// `distance` each instance takes them by its own distance from the eye (see relod) and setLodMul can only shorten
+// that. An item with a `ring` is only drawn in tiles at most that many tiles away, and one that gets unlocked as
+// the player closes in grows in over GROW seconds (see tick).
 export class TiledProps {
   constructor(parent, { tileSize, radius, salt, variants, material, place, far = null, capacity = (radius * 2 + 1) ** 2 * 3 }) {
     Object.assign(this, { tileSize, radius, salt, place });
@@ -175,7 +189,10 @@ export class TiledProps {
     };
     this.meshes = variants.map(instance);
     this.farMeshes = far ? far.variants.map(instance) : this.meshes;
-    this.farRing = far ? far.ring : Infinity;
+    this.farRing = far?.ring ?? Infinity;
+    this.farDistance = far?.distance ?? null;
+    this.spread = []; // with `distance`: what is placed, { variant, position, matrix, far }, for relod to share out
+    this.stale = false; // the meshes do not show `spread` yet
     this.lodMul = 1;
     this.centre = null;
     this.items = []; // what is currently placed: { variant, position, angle, scale }, for ground queries
@@ -202,6 +219,10 @@ export class TiledProps {
     for (const m of this.meshes) m.count = 0;
     for (const m of this.farMeshes) m.count = 0;
     this.items = [];
+    // Instances that stay keep their detail, so a tile crossing does not undo the hysteresis.
+    const wasFar = new Map(this.spread.map((s) => [`${s.position.x},${s.position.z}`, s.far]));
+    this.spread = [];
+    this.stale = this.farDistance !== null;
     const matrix = new THREE.Matrix4();
     for (let tz = cz - this.radius; tz <= cz + this.radius; tz++) {
       for (let tx = cx - this.radius; tx <= cx + this.radius; tx++) {
@@ -213,6 +234,11 @@ export class TiledProps {
           const m = set[item.variant];
           const placed = { variant: item.variant, position: item.position, scale: item.scale, angle: 2 * Math.atan2(item.rotation.y, item.rotation.w) };
           this.items.push(placed);
+          if (this.farDistance !== null) {
+            const composed = new THREE.Matrix4().compose(item.position, item.rotation, item.scale);
+            this.spread.push({ variant: item.variant, position: item.position, matrix: composed, far: wasFar.get(`${item.position.x},${item.position.z}`) });
+            continue;
+          }
           if (item.ring !== undefined) {
             const key = `${item.variant}:${Math.round(item.position.x)}:${Math.round(item.position.z)}`;
             this.ringKeys.add(key);
@@ -232,6 +258,28 @@ export class TiledProps {
     }
     for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
     for (const m of this.farMeshes) m.instanceMatrix.needsUpdate = true;
+  }
+
+  // Distance LOD only: shares the placed instances between the full and far meshes for an eye at `eye`.
+  // Writes nothing unless an instance changed detail or the tiles were placed again.
+  relod(eye) {
+    const threshold = this.farDistance * Math.min(1, this.lodMul);
+    let changed = this.stale;
+    for (const s of this.spread) {
+      const far = isFar(eye.distanceTo(s.position), s.far, threshold);
+      if (far === s.far) continue;
+      s.far = far;
+      changed = true;
+    }
+    if (!changed) return;
+    this.stale = false;
+    const meshes = [...this.meshes, ...this.farMeshes];
+    for (const m of meshes) m.count = 0;
+    for (const s of this.spread) {
+      const m = (s.far ? this.farMeshes : this.meshes)[s.variant];
+      m.setMatrixAt(m.count++, s.matrix);
+    }
+    for (const m of meshes) m.instanceMatrix.needsUpdate = true;
   }
 
   drawGrowing({ t, placed, full, rotation, mesh, index }, matrix) {
@@ -343,7 +391,7 @@ export class World {
     this.clouds = new TiledProps(this.root, {
       tileSize: 380, radius: 3, salt: 2, material: this.cloudMaterial,
       variants: [3, 17, 29, 41, 53, 67].map((seed) => cloudGeometry(seed, def.clouds)),
-      far: { variants: [3, 17, 29, 41, 53, 67].map((seed) => cloudGeometry(seed, def.clouds, 0)), ring: 3 },
+      far: { variants: [3, 17, 29, 41, 53, 67].map((seed) => cloudGeometry(seed, def.clouds, 0)), distance: CLOUD_LOD_DISTANCE },
       place(rand, x0, z0, size) {
         const items = [];
         const n = 1 + Math.floor(rand() * 3);
@@ -597,6 +645,7 @@ export class World {
     this.land.tick(dt);
     this.coast?.update();
     this.clouds.update(focus.x, focus.z);
+    this.clouds.relod(camera.position);
     this.updateNearClouds(camera);
   }
 

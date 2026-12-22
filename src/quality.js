@@ -4,7 +4,8 @@ export const QUALITY_LEVELS = ['low', 'medium', 'high'];
 
 const KEY = 'quality';
 
-// pixelRatio: renderer resolution. lodMul: scales the ring at which tiles switch to their far variants.
+// pixelRatio: renderer resolution. lodMul: scales the ring at which tiles switch to their far variants, and
+// below 1 also the distance at which clouds do.
 // density: share of each crowd that is drawn.
 const EFFECTS = {
   low: { pixelRatio: 0.75, lodMul: 0.6, density: 0.5 },

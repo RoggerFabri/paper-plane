@@ -17,7 +17,7 @@ import { levelEffects } from '../src/quality.js';
 const MAX_TRIANGLES = 80_000;
 const MAX_MESHES = 1_000;
 // Candy's live frame is already over the triangle budget. These ceilings only stop it growing further.
-const OVER_BUDGET = { candy: { low: 83_000, medium: 93_000, high: 105_000 } };
+const OVER_BUDGET = { candy: { low: 81_000, medium: 90_000, high: 90_000 } };
 
 function frameCounts(scene) {
   let triangles = 0;
