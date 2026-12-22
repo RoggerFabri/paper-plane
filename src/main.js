@@ -8,6 +8,7 @@ import { createScenePicker } from './scene-picker.js';
 import { controlCopy } from './control-help.js';
 import { t, resolveLocale, LANGUAGES, languageName } from './strings.js';
 import { Birds } from './birds.js';
+import { idleControls } from './title-idle.js';
 import { Balloons } from './balloons.js';
 import { Boats } from './boats.js';
 import { Gulls } from './gulls.js';
@@ -137,7 +138,6 @@ function spawnFlight() {
   if (spawn) Object.assign(flight, spawn, { pitch: 0, bank: 0, speed: 32 });
 }
 spawnFlight();
-const AUTOPILOT = { bank: 0.22, pitch: 0, throttle: 0.35 };
 let state = 'title';
 
 // ---------------------------------------------------------------- menus
@@ -526,7 +526,7 @@ function frame(now) {
   input.update(now);
   if (state !== 'pause') {
     // Deep Space has no terrain to avoid: the shared step runs bare, then the bodies nudge the plane off.
-    stepFlight(flight, state === 'play' ? input : AUTOPILOT, dt, world.space ? null : world.terrainAhead(flight, terrain));
+    stepFlight(flight, state === 'play' ? input : idleControls(now / 1000), dt, world.space ? null : world.terrainAhead(flight, terrain));
     world.pushOutOfSpires(flight);
     if (world.space) nudgeOffSpaceBodies(flight, world.space.bodies, dt);
   }
