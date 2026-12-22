@@ -12,31 +12,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A Language button in the title and pause menus cycles English and Brazilian Portuguese, remembers the choice, and relabels the whole menu at once.
 
-## [Unreleased]
+## [0.9.5] - 2026-12-22
 
 ### Changed
 
-- The speed bar moved to the bottom centre, shrank, went pale, fades back when ignored, and hides in Zen Mode.
-
-### Added
-
-- A Language button in the title and pause menus cycles English and Brazilian Portuguese, remembers the choice, and relabels the whole menu at once.
-
-### Changed
-
-- The title screen flies a predefined gentle weave instead of circling right forever.
+- The speed bar moved to the bottom centre, shrank, went pale, dims while idle and hides in Zen Mode.
 
 ## [0.9.3] - 2026-12-22
 
 ### Added
 
 - Brazilian Portuguese: menus, scene names, Time modes and on-screen hints now come in English and pt-BR, picked from the browser or TV language at start-up; `?lang=pt-BR` or `?lang=en` overrides it for one visit.
-
-## [Unreleased]
-
-### Added
-
-- The menus, scene names, time presets and control hints read from a strings table; Brazilian Portuguese ships alongside English, chosen by `?lang=` or the browser locale.
 
 ## [0.9.2] - 2026-12-22
 
