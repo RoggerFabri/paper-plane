@@ -1,4 +1,4 @@
-// A live frame as main.js assembles it: the world plus every actor it creates for the scene.
+// A live frame as main.js assembles it: the world (contact shadows included) plus every actor it creates for the scene.
 import * as THREE from 'three';
 import { World } from '../src/world.js';
 import { Birds } from '../src/birds.js';

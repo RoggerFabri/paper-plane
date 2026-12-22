@@ -92,6 +92,24 @@ export function solid(faces, centre, matrix, color) {
   return part(g, color);
 }
 
+// Baked ambient occlusion: the share of its colour a vertex at height y keeps, `floor` at `base` and below and
+// all of it from `base + reach` up.
+export function aoFactor(y, base, reach, floor) {
+  const t = Math.max(0, Math.min(1, (y - base) / reach));
+  return floor + (1 - floor) * t * t * (3 - 2 * t);
+}
+
+// Multiplies every vertex colour by factor(y).
+export function shadeByHeight(geo, factor) {
+  const pos = geo.attributes.position;
+  const col = geo.attributes.color;
+  for (let i = 0; i < pos.count; i++) {
+    const s = factor(pos.getY(i));
+    col.setXYZ(i, col.getX(i) * s, col.getY(i) * s, col.getZ(i) * s);
+  }
+  return geo;
+}
+
 // Puffs of jittered icosahedra arranged as a cumulus: a domed middle, a level base line,
 // and a baked top-lit gradient so the flat facets still read as volume. `colors` are picked
 // per puff. detail 1 is 80 triangles a puff, detail 0 (for far clouds) 20; each puff draws
@@ -121,14 +139,6 @@ export function cloudGeometry(seed, { colors, puffs: [min, max] }, detail = 1) {
     }
   }
   const span = hi - lo || 1;
-  for (const p of parts) {
-    const pos = p.attributes.position;
-    const col = p.getAttribute('color');
-    const c = new THREE.Color(col.getX(0), col.getY(0), col.getZ(0));
-    for (let v = 0; v < pos.count; v++) {
-      const s = 0.78 + 0.22 * ((pos.getY(v) - lo) / span);
-      col.setXYZ(v, c.r * s, c.g * s, c.b * s);
-    }
-  }
+  for (const p of parts) shadeByHeight(p, (y) => 0.78 + 0.22 * ((y - lo) / span));
   return mergeGeometries(parts);
 }
