@@ -236,12 +236,10 @@ const menuOptions = () => [
 const MENUS = {
   title: () => ({
     title: 'Paper Plane',
-    subtitle: 'Fly anywhere. The rings are there if you feel like it.',
     buttons: [['Fly', start], ...menuOptions()],
   }),
   pause: () => ({
     title: 'Paused',
-    subtitle: '',
     buttons: [['Resume', resume], ...menuOptions(), ['Quit', exitApp]],
   }),
 };
@@ -282,7 +280,6 @@ function showMenu(name) {
   setCursorHidden(false);
   const m = MENUS[name]();
   $('title').textContent = m.title;
-  $('subtitle').textContent = m.subtitle;
   const version = $('version');
   version.textContent = name === 'title' ? appVersionText : '';
   version.hidden = !version.textContent;

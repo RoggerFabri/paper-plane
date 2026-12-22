@@ -35,8 +35,7 @@
     #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; overflow: auto; background: radial-gradient(ellipse at center, rgba(20, 30, 60, 0.15), rgba(20, 30, 60, 0.55)); }
     #overlay.show { display: flex; }
     .panel { text-align: center; text-shadow: 0 3px 14px rgba(30, 20, 60, 0.5); margin: auto; padding: 24px 12px; }
-    #title { margin: 0; font-size: 120px; font-weight: 800; letter-spacing: 0.02em; }
-    #subtitle { margin: 8px 0 40px; font-size: 34px; opacity: 0.92; }
+    #title { margin: 0 0 48px; font-size: 120px; font-weight: 800; letter-spacing: 0.02em; }
     /* Pinned to the corner, not in the panel flow: the title menu is tall and the stamp must
        stay on screen at any viewport. */
     #version { position: fixed; right: 22px; bottom: 14px; margin: 0; font-size: 18px; opacity: 0.5; letter-spacing: 0.08em; }
@@ -55,8 +54,7 @@
     #help { margin-top: 32px; font-size: 24px; opacity: 0.85; }
     #fps { position: fixed; top: 12px; right: 16px; font: 18px monospace; text-shadow: 0 1px 3px #000; }
     @media (max-height: 930px) {
-      #title { font-size: 11vh; }
-      #subtitle { font-size: 3.5vh; margin: 0 0 3vh; }
+      #title { font-size: 11vh; margin: 0 0 3vh; }
       #buttons { gap: 1.4vh; }
       #buttons button { min-width: min(420px, 85vw); font-size: 3.6vh; padding: 1.6vh 3vh; }
       #overlay .scene-picker { gap: 1.2vh; }
@@ -66,8 +64,7 @@
     /* Narrow phones (390px and under): everything shrinks to fit the width, scene names stay
        legible on one row, and the HUD notes wrap instead of running off screen. */
     @media (max-width: 480px) {
-      #title { font-size: 12vw; }
-      #subtitle { font-size: 17px; margin: 6px 0 22px; }
+      #title { font-size: 12vw; margin: 0 0 28px; }
       #buttons { gap: 10px; }
       #buttons button { min-width: min(300px, 86vw); font-size: 17px; padding: 12px 22px; }
       #overlay .scene-picker { gap: 8px; }
@@ -90,7 +87,6 @@
   <div id="overlay">
     <div class="panel">
       <h1 id="title"></h1>
-      <p id="subtitle"></p>
       <div id="buttons"></div>
       <p id="help" aria-live="polite"></p>
       <p id="version" hidden></p>
