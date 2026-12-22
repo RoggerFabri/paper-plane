@@ -50,7 +50,8 @@ function skyDome(sunDir) {
       varying vec3 vDir;
       void main() {
         vDir = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        // On the far plane: behind everything, including the terrain corners that lie beyond the dome.
+        gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 zenith, horizon, below, sunColor, sunDir, moonDir;
@@ -71,7 +72,8 @@ function skyDome(sunDir) {
       }`,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(2300, 32, 16), material);
-  mesh.renderOrder = -1;
+  // After every other opaque mesh, so the depth test skips the pixels they cover: the TV's GPU is fill-bound.
+  mesh.renderOrder = 1;
   mesh.frustumCulled = false;
   return mesh;
 }
