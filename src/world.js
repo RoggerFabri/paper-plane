@@ -9,6 +9,7 @@ import { createDeepSpace } from './deep-space.js';
 import { ShootingStars } from './meteors.js';
 import { heightField, sampleField } from './terrain.js';
 import { rng, hash2, cloudGeometry } from './geometry.js';
+import { blobShape, blobPose } from './blobs.js';
 import { islandGeometry, largeIslandGeometry, shoreProfile } from './landscape.js';
 import { Coast } from './coast.js';
 import { Landmass } from './landmass.js';
@@ -172,6 +173,7 @@ function ocean(time, coast) {
 // Seconds a ring-limited prop takes to rise from nothing once the player gets close enough to unlock it.
 export const GROW = 1.2;
 const growEase = (t) => 1 - (1 - Math.min(1, t / GROW)) ** 3;
+const growScale = new THREE.Vector3();
 
 // World units added around every instance's bounding sphere before it is tested against the view.
 const CULL_MARGIN = 10;
@@ -208,9 +210,12 @@ export function propBounds(geometries) {
 // `distance` each instance takes them by its own distance from the eye and setLodMul can only shorten that.
 // An item with a `ring` is only drawn in tiles at most that many tiles away, and one that gets unlocked as the
 // player closes in grows in over GROW seconds (see tick).
+// decal: { geometry, material, ring, capacity, pose(item) }: one more instanced mesh under the props in tiles at most
+// `ring` tiles away. pose gives an item's { position, rotation, scale } in it, or null for none; a decal is culled,
+// uploaded and grown along with its prop.
 // update and tick keep what is placed; draw copies it into the instance buffers the GPU reads.
 export class TiledProps {
-  constructor(parent, { tileSize, radius, salt, variants, material, place, far = null, capacity = (radius * 2 + 1) ** 2 * 3 }) {
+  constructor(parent, { tileSize, radius, salt, variants, material, place, far = null, decal = null, capacity = (radius * 2 + 1) ** 2 * 3 }) {
     Object.assign(this, { tileSize, radius, salt, place });
     const instance = (geo) => {
       const m = new THREE.InstancedMesh(geo, material, capacity);
@@ -228,11 +233,24 @@ export class TiledProps {
     const batch = (mesh) => ({ mesh, from: Infinity, to: 0 });
     this.batches = this.meshes.map(batch);
     this.farBatches = far ? this.farMeshes.map(batch) : this.batches;
-    this.allBatches = far ? [...this.batches, ...this.farBatches] : this.batches;
+    this.allBatches = far ? [...this.batches, ...this.farBatches] : [...this.batches];
+    this.decal = decal;
+    this.decalMesh = null;
+    if (decal) {
+      this.decalMesh = new THREE.InstancedMesh(decal.geometry, decal.material, decal.capacity);
+      this.decalMesh.count = 0;
+      this.decalMesh.frustumCulled = false;
+      // Before the other transparent meshes: it lies on the ground, behind whatever fades in front of it.
+      this.decalMesh.renderOrder = -0.5;
+      parent.add(this.decalMesh);
+      this.decalBatch = batch(this.decalMesh);
+      this.decalBounds = propBounds([decal.geometry]);
+      this.allBatches.push(this.decalBatch);
+    }
     this.lodMul = 1;
     this.centre = null;
     this.items = []; // what is currently placed: { variant, position, angle, scale }, for ground queries
-    this.placed = []; // the same for drawing: { variant, position, offset (into matrices), sphere, batch, farBatch, far }
+    this.placed = []; // the same and the decals, for drawing: { bounds, position, offset (into matrices), sphere, batch, farBatch, far }
     this.matrices = new Float32Array(capacity * 16);
     this.ringKeys = new Set(); // the ring-limited items in that placement
     this.growing = []; // those still rising; their items entry's scale follows what is drawn
@@ -270,25 +288,35 @@ export class TiledProps {
           const placed = { variant: item.variant, position: item.position, scale: item.scale, angle: 2 * Math.atan2(item.rotation.y, item.rotation.w) };
           this.items.push(placed);
           const record = {
-            variant: item.variant, position: item.position, offset: this.placed.length * 16, sphere: new THREE.Sphere(),
+            bounds: this.bounds[item.variant], position: item.position, offset: this.placed.length * 16, sphere: new THREE.Sphere(),
             batch: batches[item.variant],
             farBatch: wasFar && this.farBatches[item.variant],
             far: wasFar?.get(detail(item.position)),
           };
           this.placed.push(record);
+          let under = null;
+          const pose = this.decal && ring <= this.decal.ring ? this.decal.pose(item) : null;
+          if (pose) {
+            under = {
+              ...pose,
+              record: { bounds: this.decalBounds, position: pose.position, offset: this.placed.length * 16, sphere: new THREE.Sphere(), batch: this.decalBatch },
+            };
+            this.placed.push(under.record);
+          }
           if (item.ring !== undefined) {
             const key = `${item.variant}:${Math.round(item.position.x)}:${Math.round(item.position.z)}`;
             this.ringKeys.add(key);
             const t = shown ? ages.get(key) ?? (shown.has(key) ? GROW : 0) : GROW;
             if (t < GROW) {
               placed.scale = new THREE.Vector3();
-              const grow = { key, t, placed, full: item.scale, rotation: item.rotation, record };
+              const grow = { key, t, placed, full: item.scale, rotation: item.rotation, record, under };
               this.growing.push(grow);
               this.placeGrowing(grow, matrix);
               continue;
             }
           }
           this.store(record, matrix.compose(item.position, item.rotation, item.scale));
+          if (under) this.store(under.record, matrix.compose(under.position, under.rotation, under.scale));
         }
       }
     }
@@ -302,13 +330,15 @@ export class TiledProps {
       this.matrices = bigger;
     }
     matrix.toArray(this.matrices, record.offset);
-    record.sphere.copy(this.bounds[record.variant]).applyMatrix4(matrix);
+    record.sphere.copy(record.bounds).applyMatrix4(matrix);
     record.sphere.radius += CULL_MARGIN;
   }
 
-  placeGrowing({ t, placed, full, rotation, record }, matrix) {
-    placed.scale.copy(full).multiplyScalar(growEase(t));
+  placeGrowing({ t, placed, full, rotation, record, under }, matrix) {
+    const ease = growEase(t);
+    placed.scale.copy(full).multiplyScalar(ease);
     this.store(record, matrix.compose(placed.position, rotation, placed.scale));
+    if (under) this.store(under.record, matrix.compose(under.position, under.rotation, growScale.copy(under.scale).multiplyScalar(ease)));
   }
 
   // Advances the props still growing in.
@@ -489,7 +519,7 @@ export class World {
   buildLand(solid) {
     const { ground } = this.def;
     this.landmass = new Landmass(this.root, ground);
-    const { variants, spires, kinds } = ground.props();
+    const { variants, footprints, spires, kinds } = ground.props();
     this.spireVariants = new Set(spires);
     const [mill] = kinds.mill;
     // Cover the full swept area even when the blades are between their initial positions.
@@ -499,6 +529,12 @@ export class World {
     this.land = new TiledProps(this.root, {
       tileSize: 420, radius: 3, salt: 1, material: solid, variants, capacity: 600,
       place: (rand, x0, z0, size) => ground.place(rand, x0, z0, size, height),
+      // Contact shadows within a tile of the player; further out the haze hides them.
+      decal: {
+        ...blobShape(), ring: 1, capacity: 1200,
+        pose: ({ variant, position, scale }) =>
+          (footprints[variant] ? blobPose(position.x, position.z, footprints[variant] * scale.x, height) : null),
+      },
     });
     const pinwheel = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     pinwheel.onBeforeCompile = (shader) => {

@@ -68,7 +68,13 @@ const antialias = launch.aa !== false && query.get('aa') !== '0';
 // Graphics quality: launch param, then ?quality=, then the menu's stored choice, then Medium. One object,
 // changed in place, so everything that reads it sees the current level.
 const startLevel = [launch.quality, query.get('quality')].find((level) => QUALITY_LEVELS.includes(level)) ?? loadQuality(localStorage);
-const quality = { level: startLevel, ...levelEffects(startLevel) };
+// What High's resolution depends on; read on every use, as zoom and a move to another screen change the ratio.
+const device = () => ({
+  devicePixelRatio: window.devicePixelRatio,
+  deviceMemory: navigator.deviceMemory,
+  tv: !!(window.webOSSystem || window.PalmSystem),
+});
+const quality = { level: startLevel, ...levelEffects(startLevel, device()) };
 const renderer = new THREE.WebGLRenderer({ antialias, powerPreference: 'high-performance' });
 renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
@@ -76,6 +82,8 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.5, 2600);
 addEventListener('resize', () => {
+  const { pixelRatio } = levelEffects(quality.level, device());
+  if (pixelRatio !== quality.pixelRatio) renderer.setPixelRatio((quality.pixelRatio = pixelRatio));
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
@@ -175,7 +183,7 @@ function cycleLanguage() {
 }
 function cycleQuality(button) {
   const level = QUALITY_LEVELS[(QUALITY_LEVELS.indexOf(quality.level) + 1) % QUALITY_LEVELS.length];
-  Object.assign(quality, { level }, levelEffects(level));
+  Object.assign(quality, { level }, levelEffects(level, device()));
   saveQuality(localStorage, level);
   renderer.setPixelRatio(quality.pixelRatio); // also resizes the drawing buffer
   applyWorldQuality();

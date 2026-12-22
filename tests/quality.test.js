@@ -14,6 +14,23 @@ test('each level trades resolution, far-variant distance and crowd density', () 
   assert.deepEqual(levelEffects('high'), { pixelRatio: 1, lodMul: 1.4, density: 1 });
 });
 
+test('High follows the screen up to two pixels per CSS pixel; the other levels ignore the device', () => {
+  const ratio = (level, device) => levelEffects(level, device).pixelRatio;
+  for (const [devicePixelRatio, expected] of [[1, 1], [1.5, 1.5], [2, 2], [3, 2], [0.8, 1]]) {
+    assert.equal(ratio('high', { devicePixelRatio, deviceMemory: 8 }), expected, `ratio ${devicePixelRatio}`);
+  }
+  // Safari and Firefox do not report memory.
+  assert.equal(ratio('high', { devicePixelRatio: 2 }), 2);
+  assert.equal(ratio('medium', { devicePixelRatio: 3, deviceMemory: 8 }), 1);
+  assert.equal(ratio('low', { devicePixelRatio: 3, deviceMemory: 8 }), 0.75);
+});
+
+test('High stays at one pixel on a weak device and on a TV', () => {
+  for (const device of [{ deviceMemory: 4 }, { deviceMemory: 2 }, { deviceMemory: 8, tv: true }, { tv: true }]) {
+    assert.equal(levelEffects('high', { devicePixelRatio: 2, ...device }).pixelRatio, 1, JSON.stringify(device));
+  }
+});
+
 test('a stored level is loaded; anything else falls back to medium', () => {
   assert.equal(loadQuality(fakeStorage([['quality', 'low']])), 'low');
   for (const stored of ['ultra', null, undefined]) {

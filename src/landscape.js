@@ -10,28 +10,33 @@
 // }
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, pick, jitter, part, surfaceHeight, solid, glowing } from './geometry.js';
+import { rng, pick, jitter, part, surfaceHeight, solid, glowing, shadeByHeight } from './geometry.js';
 
 // Big islands are instanced at about BIG_R horizontally and BIG_H vertically (see World). Their props are sized in
 // world units divided by those, so they match the ones on small islands.
 export const BIG_R = 200;
 export const BIG_H = 85;
 
-// Box walls (8 triangles, open top and bottom) under a gabled roof with eaves (8), plus an optional chimney (10)
+// Box walls (16 triangles, open top and bottom) under a gabled roof with eaves (8), plus an optional chimney (10)
 // and optional gumdrops on the ridge (8 each). The walls run from y0 (sunk into the hill) to y1; the ridge runs
 // along local x. `unit` sizes the eaves, chimney and gumdrops: BUILDING_SCALE suits small islands; big islands
 // pass a smaller one.
 const BUILDING_SCALE = 1.7;
+// Baked occlusion on the walls: darker towards the ground and under the eaves, full colour in between (at
+// WALL_LIT of the way up, the extra ring of vertices that splits each wall in two).
+const WALL_BASE_AO = 0.62;
+const EAVE_AO = 0.7;
+const WALL_LIT = 0.6;
 export function house(parts, { x, z, angle, w, d, y0, y1, rh, wall, roof, chimney, chimneyColor, dots = null, unit = BUILDING_SCALE }) {
   const m = new THREE.Matrix4().makeRotationY(angle).setPosition(x, 0, z);
   const hx = w / 2, hz = d / 2, ov = 0.008 * unit;
   const ex = hx + ov, ez = hz + ov, yr = y1 + rh;
-  parts.push(solid([
-    [[-hx, y0, -hz], [hx, y0, -hz], [hx, y1, -hz], [-hx, y1, -hz]],
-    [[-hx, y0, hz], [hx, y0, hz], [hx, y1, hz], [-hx, y1, hz]],
-    [[-hx, y0, -hz], [-hx, y0, hz], [-hx, y1, hz], [-hx, y1, -hz]],
-    [[hx, y0, -hz], [hx, y0, hz], [hx, y1, hz], [hx, y1, -hz]],
-  ], [0, (y0 + y1) / 2, 0], m, wall));
+  const ym = y0 + (y1 - y0) * WALL_LIT, band = (y1 - y0) * 0.1;
+  const sides = [[-hx, -hz, hx, -hz], [-hx, hz, hx, hz], [-hx, -hz, -hx, hz], [hx, -hz, hx, hz]];
+  const walls = solid(sides.flatMap(([ax, az, bx, bz]) => [[y0, ym], [ym, y1]].map(
+    ([lo, hi]) => [[ax, lo, az], [bx, lo, bz], [bx, hi, bz], [ax, hi, az]],
+  )), [0, (y0 + y1) / 2, 0], m, wall);
+  parts.push(shadeByHeight(walls, (y) => (y > ym + band ? EAVE_AO : y < ym - band ? WALL_BASE_AO : 1)));
   const winW = w * 0.16, winH = (y1 - y0) * 0.28, winY = y1 - (y1 - y0) * 0.38;
   for (const side of [1, -1]) {
     for (const wx of [-w * 0.25, w * 0.25]) {
