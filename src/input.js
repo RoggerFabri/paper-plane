@@ -1,9 +1,8 @@
-// One input layer for every controller: Magic Remote, mouse, keyboard, phone and gamepad.
+// One input layer for every controller: Magic Remote motion on the TV, mouse or arrow keys on a laptop.
 // Outputs bank/pitch in [-1, 1] (right / nose up positive) and throttle in [0, 1].
 import { MotionSensor } from './remote.js';
 import { PhoneMotion } from './gyro.js';
 import { tiltFromGravity, axis } from './tilt.js';
-import { GamepadInput, connectedGamepads } from './gamepad.js';
 
 const DEG = Math.PI / 180;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -20,8 +19,7 @@ export class Input {
     this.tilt = null;
     this.keys = new Set();
     this.pointer = null;
-    this.gamepad = new GamepadInput();
-    this.handlers = { ok: [], back: [], pause: [] };
+    this.handlers = { ok: [], back: [] };
     this.okAt = 0;
     this.motion = new MotionSensor((r) => { this.tilt = tiltFromGravity(r.gravity) ?? this.tilt; });
     this.gyro = new PhoneMotion((r) => { this.tilt = { pitchUp: r.pitch, rollRight: r.roll }; });
@@ -29,7 +27,6 @@ export class Input {
     addEventListener('keydown', (e) => this.onKey(e, true));
     addEventListener('keyup', (e) => this.onKey(e, false));
     addEventListener('mousemove', (e) => {
-      this.gamepad.release();
       this.pointer = { x: (e.clientX / innerWidth) * 2 - 1, y: (e.clientY / innerHeight) * 2 - 1 };
     });
     // In pointer mode the remote's OK button arrives as a click, otherwise as Enter (keyCode 13).
@@ -40,7 +37,6 @@ export class Input {
     // Touch drag steers where there is no gyroscope or permission was denied.
     const touchSteer = (e) => {
       const t = e.touches[0];
-      if (t) this.gamepad.release();
       if (t) this.pointer = { x: (t.clientX / innerWidth) * 2 - 1, y: (t.clientY / innerHeight) * 2 - 1 };
     };
     addEventListener('touchstart', touchSteer, { passive: true });
@@ -82,9 +78,6 @@ export class Input {
     const k = this.keys;
     const keyBank = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0);
     const keyPitch = (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
-    const gamepad = this.gamepad.update(connectedGamepads(), now);
-    if (gamepad?.ok) this.fire('ok');
-    if (gamepad?.start) this.fire('pause');
     let bank = 0;
     let pitch = 0;
     this.stalled = false;
@@ -97,15 +90,9 @@ export class Input {
       bank = axis(this.tilt.rollRight, 3 * DEG, 40 * DEG);
       pitch = axis(this.tilt.pitchUp, 3 * DEG, 30 * DEG);
     } else if (keyBank || keyPitch) {
-      this.gamepad.release();
       this.source = 'keys';
       bank = keyBank;
       pitch = keyPitch;
-    } else if (gamepad?.active) {
-      this.source = 'gamepad';
-      bank = gamepad.bank;
-      pitch = gamepad.pitch;
-      this.throttle = clamp(this.throttle + gamepad.throttleDelta, 0, 1);
     } else if (this.motion.available) {
       // No fresh readings: the pointer hid. Level out until the remote moves again.
       this.source = 'remote';
@@ -115,7 +102,6 @@ export class Input {
       bank = axis(this.pointer.x, 0.05, 0.8);
       pitch = axis(-this.pointer.y, 0.05, 0.8);
     }
-    if (!bank && !pitch && this.source === 'gamepad' && !gamepad?.active) this.source = 'none';
     if (this.invertPitch) pitch = -pitch;
     this.bank = bank;
     this.pitch = pitch;

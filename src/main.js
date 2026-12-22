@@ -413,10 +413,6 @@ input.on('back', () => {
   else if (state === 'pause') resume();
   else exitApp();
 });
-input.on('pause', () => {
-  if (state === 'play') pause();
-  else if (state === 'pause') resume();
-});
 // Up/Down treat the picker as one row and enter it at the selected scene.
 addEventListener('keydown', (e) => {
   if (!menuOpen() || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;

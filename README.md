@@ -4,7 +4,7 @@ A calm free-flight game for LG webOS TVs: glide a paper plane over a low-poly wo
 
 ![Paper Plane gliding over the Islands](docs/screenshots/islands-day.png)
 
-**[Fly it in your browser](https://roggerfabri.github.io/paper-plane/)** with mouse, arrow keys, a standard-mapped gamepad or a tilted phone — enable tilt on the title screen; the Magic Remote motion controls belong to the packaged TV app and stay untouched.
+**[Fly it in your browser](https://roggerfabri.github.io/paper-plane/)** with mouse, arrow keys or a tilted phone — enable tilt on the title screen; the Magic Remote motion controls belong to the packaged TV app and stay untouched.
 
 ![Flight over the Islands](docs/screenshots/capture.gif)
 
@@ -25,7 +25,7 @@ Built with three.js, bundled into a single classic script by esbuild and package
 - Choose **Time** on the title or pause menu. Islands has a 10- or 30-minute day–night cycle or fixed sunset, noon or night. Candy Kingdom has fixed noon and sunset only. Each scene remembers its own choice. Deep Space has a single fixed view, so it has no Time button.
 - Generative music (calm pads and bells on Islands and Deep Space, a music-box arpeggio in the Candy Kingdom), speed-following wind, and a chime or a bubbly pop for each ring (Web Audio, no files). Music and sounds can be switched off.
 - Terrain avoidance: the plane climbs over land ahead and slides around giant candy canes in Candy Kingdom. In Deep Space there is nothing to avoid but the bodies themselves, which nudge the plane aside without a crash, a reset or a camera shake.
-- Mouse or arrow keys work in a desktop browser. A connected standard-mapped gamepad also works: left stick to bank/pitch, right/left triggers to increase/decrease speed, A to re-centre (or select a menu button), Start to pause/resume. Move the stick or press a button to activate it; moving the mouse or pressing an arrow key returns control to that input.
+- Mouse or arrow keys work in a desktop browser.
 - Phone steering in the browser: **Enable tilt** on the title or pause menu calibrates the phone's gyroscope to however you hold it, handles screen orientation, and falls back to touch drag when permission is denied. The TV keeps the Magic Remote.
 
 ## Install
