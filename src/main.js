@@ -6,6 +6,7 @@ import { QUALITY_LEVELS, levelEffects, loadQuality, saveQuality } from './qualit
 import { SCENES, SCENE_ORDER } from './scenes.js';
 import { createScenePicker } from './scene-picker.js';
 import { controlCopy } from './control-help.js';
+import { t, resolveLocale } from './strings.js';
 import { Birds } from './birds.js';
 import { Balloons } from './balloons.js';
 import { Boats } from './boats.js';
@@ -24,6 +25,11 @@ const launch = JSON.parse(window.webOSSystem?.launchParams || window.PalmSystem?
 const query = new URLSearchParams(location.search);
 const debug = !!launch.debug || query.has('debug');
 const $ = (id) => document.getElementById(id);
+// Menu and hint language, fixed for the whole launch: launch param, then ?lang=, then the browser's.
+const LANG = resolveLocale(launch.lang, query.get('lang'), navigator.language);
+const tr = (key) => t(LANG, key);
+document.documentElement.lang = LANG;
+$('hint').textContent = tr('hint.stalled');
 
 // ---------------------------------------------------------------- telemetry (dev builds: posts to the collector on the Mac)
 const COLLECTOR = __COLLECTOR__;
@@ -135,14 +141,15 @@ const AUTOPILOT = { bank: 0.22, pitch: 0, throttle: 0.35 };
 let state = 'title';
 
 // ---------------------------------------------------------------- menus
-const pitchLabel = () => `Up/Down: ${input.invertPitch ? 'Inverted' : 'Normal'}`;
+const pitchLabel = () => `${tr('menu.pitch')}: ${tr(input.invertPitch ? 'value.inverted' : 'value.normal')}`;
+const onOff = (on) => tr(on ? 'value.on' : 'value.off');
 function togglePitch(button) {
   input.invertPitch = !input.invertPitch;
   localStorage.setItem('invertPitch', input.invertPitch ? '1' : '0');
   button.textContent = pitchLabel();
 }
 let zenMode = localStorage.getItem('zenMode') === '1';
-const zenLabel = () => `Zen Mode: ${zenMode ? 'On' : 'Off'}`;
+const zenLabel = () => `${tr('menu.zen')}: ${onOff(zenMode)}`;
 function toggleZen(button) {
   zenMode = !zenMode;
   localStorage.setItem('zenMode', zenMode ? '1' : '0');
@@ -152,7 +159,7 @@ function toggleZen(button) {
   else if (state !== 'title') rings.reset(flight); // the course resumes from the live flight, never a reset of it
   report('zen', { on: zenMode });
 }
-const qualityLabel = () => `Quality: ${quality.level[0].toUpperCase()}${quality.level.slice(1)}`;
+const qualityLabel = () => `${tr('menu.quality')}: ${tr(`quality.${quality.level}`)}`;
 function cycleQuality(button) {
   const level = QUALITY_LEVELS[(QUALITY_LEVELS.indexOf(quality.level) + 1) % QUALITY_LEVELS.length];
   Object.assign(quality, { level }, levelEffects(level));
@@ -163,7 +170,7 @@ function cycleQuality(button) {
   report('quality', { quality: level });
 }
 
-const scenePicker = createScenePicker(SCENE_ORDER.map((id) => [id, SCENES[id].name]), sceneId, setScene);
+const scenePicker = createScenePicker(tr('scene.picker'), SCENE_ORDER.map((id) => [id, tr(SCENES[id].nameKey)]), sceneId, setScene);
 
 function setScene(id) {
   if (id === sceneId) return;
@@ -203,7 +210,7 @@ function setScene(id) {
   report('scene', { scene: sceneId });
 }
 // Cycles the current scene's time modes on the live world; fixed modes jump straight to their hour.
-const timeLabel = () => modeTimeLabel(SCENES[sceneId], timeModeId, world.dayLength);
+const timeLabel = () => modeTimeLabel(SCENES[sceneId], timeModeId, world.dayLength, LANG);
 function nextTime(button) {
   const mode = nextTimeMode(SCENES[sceneId], timeModeId);
   timeModeId = mode.id;
@@ -212,8 +219,8 @@ function nextTime(button) {
   button.textContent = timeLabel();
   report('time', { time: timeModeId });
 }
-const musicLabel = () => `Music: ${sound.musicOn ? 'On' : 'Off'}`;
-const soundsLabel = () => `Sounds: ${sound.soundsOn ? 'On' : 'Off'}`;
+const musicLabel = () => `${tr('menu.music')}: ${onOff(sound.musicOn)}`;
+const soundsLabel = () => `${tr('menu.sounds')}: ${onOff(sound.soundsOn)}`;
 function toggleMusic(button) {
   sound.setMusic(!sound.musicOn);
   button.textContent = musicLabel();
@@ -236,11 +243,11 @@ const menuOptions = () => [
 const MENUS = {
   title: () => ({
     title: 'Paper Plane',
-    buttons: [['Fly', start], ...menuOptions()],
+    buttons: [[tr('menu.fly'), start], ...menuOptions()],
   }),
   pause: () => ({
-    title: 'Paused',
-    buttons: [['Resume', resume], ...menuOptions(), ['Quit', exitApp]],
+    title: tr('menu.paused'),
+    buttons: [[tr('menu.resume'), resume], ...menuOptions(), [tr('menu.quit'), exitApp]],
   }),
 };
 
@@ -283,7 +290,7 @@ function showMenu(name) {
   const version = $('version');
   version.textContent = name === 'title' ? appVersionText : '';
   version.hidden = !version.textContent;
-  $('help').textContent = controlCopy(controlFlags()).help;
+  $('help').textContent = controlCopy(controlFlags(), LANG).help;
   timeButton = null;
   pitchButton = null;
   const box = $('buttons');
@@ -383,7 +390,7 @@ function controlFlags() {
   };
 }
 
-const tiltLabel = () => (input.gyro.active ? 'Tilt: on' : 'Enable tilt');
+const tiltLabel = () => tr(input.gyro.active ? 'tilt.on' : 'tilt.enable');
 function tiltButton() {
   const { touch, tiltAvailable } = controlFlags();
   return touch && tiltAvailable ? [[tiltLabel(), enableTilt]] : [];
@@ -392,7 +399,7 @@ function tiltButton() {
 async function enableTilt(button) {
   const on = await input.gyro.enable();
   button.textContent = tiltLabel();
-  $('help').textContent = on ? controlCopy(controlFlags()).help : 'Tilt permission denied. Drag to steer.';
+  $('help').textContent = on ? controlCopy(controlFlags(), LANG).help : tr('tilt.denied');
 }
 
 function start() {
@@ -401,7 +408,7 @@ function start() {
   hideMenu();
   state = 'play';
   document.body.classList.add('playing');
-  toast(controlCopy(controlFlags()).start);
+  toast(controlCopy(controlFlags(), LANG).start);
   report('start');
 }
 function resume() {
@@ -419,7 +426,7 @@ input.on('ok', () => {
     (el?.tagName === 'BUTTON' ? el : $('buttons').firstChild)?.click();
     return;
   }
-  if (state === 'play') { input.recentre(); toast('Re-centred'); }
+  if (state === 'play') { input.recentre(); toast(tr('toast.recentred')); }
 });
 input.on('back', () => {
   if (state === 'play') pause();

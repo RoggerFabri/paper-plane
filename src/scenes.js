@@ -2,8 +2,8 @@
 // and rings; flying, birds, sound and the day-night clock are shared.
 //
 // scene: {
-//   name, looks: compiled day-night keys (see daynight.js),
-//   times: optional fixed time presets (id, label, dayLength: Infinity, phase) for a scene whose clock
+//   nameKey (strings.js key), looks: compiled day-night keys (see daynight.js),
+//   times: optional fixed time presets (id, labelKey, dayLength: Infinity, phase) for a scene whose clock
 //          never runs; the Time button cycles only these and the first is the default (see clock.js),
 //   either an island world:
 //     kit: island colours, hills and props (see landscape.js),
@@ -47,7 +47,7 @@ const ISLANDS = {
 };
 
 const islands = {
-  name: 'Islands',
+  nameKey: 'scene.islands',
   looks: compileKeys([
     {
       e: -0.3, zenith: 0x0a1230, horizon: 0x1b2747, below: 0x0b1626, sun: 0x000000,
@@ -559,7 +559,7 @@ function donutGeometry() {
 }
 
 const candy = {
-  name: 'Candy Kingdom',
+  nameKey: 'scene.candy',
   rainbow: true,
   times: DAYLIGHT_TIMES,
   // No night key: Candy never reaches it; the looks start at dusk.
@@ -627,9 +627,9 @@ const SPACE_SPAWN = {
 };
 
 const space = {
-  name: 'Deep Space',
+  nameKey: 'scene.space',
   // The one fixed view: no clock to run, so the Time button stays hidden (see main.js).
-  times: [{ id: 'space', label: 'Deep Space', dayLength: Infinity, phase: 0.75 }],
+  times: [{ id: 'space', labelKey: 'scene.space', dayLength: Infinity, phase: 0.75 }],
   space: true,
   spawn: SPACE_SPAWN,
   rings: {

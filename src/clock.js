@@ -3,16 +3,18 @@
 // (dayLength Infinity) at their phase. Scenes with `times` (Candy Kingdom) only offer those presets —
 // the clock never runs there — and the first preset is the default. The first mode is also the fallback
 // for an unknown or missing stored choice, and the cycle wraps around.
-const NOON = { id: 'noon', label: 'Noon', dayLength: Infinity, phase: 0.25 };
-const SUNSET = { id: 'sunset', label: 'Sunset', dayLength: Infinity, phase: 0.49 };
+import { t } from './strings.js';
+
+const NOON = { id: 'noon', labelKey: 'time.noon', dayLength: Infinity, phase: 0.25 };
+const SUNSET = { id: 'sunset', labelKey: 'time.sunset', dayLength: Infinity, phase: 0.49 };
 export const DAYLIGHT_TIMES = [NOON, SUNSET];
 
 const TIME_MODES = [
-  { id: '10min', label: '10 Min', dayLength: 600 },
-  { id: '30min', label: '30 Min', dayLength: 1800 },
+  { id: '10min', labelKey: 'time.10min', dayLength: 600 },
+  { id: '30min', labelKey: 'time.30min', dayLength: 1800 },
   SUNSET,
   NOON,
-  { id: 'night', label: 'Night', dayLength: Infinity, phase: 0.75 },
+  { id: 'night', labelKey: 'time.night', dayLength: Infinity, phase: 0.75 },
 ];
 
 // The modes a scene's Time button cycles: the scene's own presets when it defines them, else the shared list.
@@ -47,8 +49,10 @@ export function launchClock(scene, storedId, day, phase) {
   return { modeId: mode.id, dayLength: mode.dayLength, phase: phase ?? mode.phase };
 }
 
-export const timeLabel = (scene, modeId, dayLength) =>
-  (modeId == null ? `Time: ${dayLength}s` : `Time: ${timeMode(scene, modeId).label}`);
+export const timeLabel = (scene, modeId, dayLength, lang) =>
+  (modeId == null
+    ? t(lang, 'time.fallback', { s: dayLength })
+    : `${t(lang, 'time.label')}: ${t(lang, timeMode(scene, modeId).labelKey)}`);
 
 // Puts a mode on a live world: fixed modes jump to their phase and refresh the sky at once; running modes
 // keep the current phase and only change the day length. Nothing is recreated and no animation freezes.

@@ -4,15 +4,15 @@
 // Input, which clicks whatever button holds focus. The chosen button carries aria-pressed="true";
 // select() restates the choice in place (attribute flips, no rebuild) for scene changes made
 // elsewhere, and choosing the scene already in flight is a no-op.
-export function createScenePicker(choices, selectedId, onSelect) {
+export function createScenePicker(label, choices, selectedId, onSelect) {
   const element = document.createElement('div');
   element.className = 'scene-picker';
   element.setAttribute('role', 'group');
-  element.setAttribute('aria-label', 'Scene');
+  element.setAttribute('aria-label', label);
   let selected = selectedId;
-  const buttons = choices.map(([id, label]) => {
+  const buttons = choices.map(([id, name]) => {
     const b = document.createElement('button');
-    b.textContent = label;
+    b.textContent = name;
     b.dataset.scene = id;
     b.setAttribute('aria-pressed', String(id === selected));
     b.addEventListener('click', () => {
