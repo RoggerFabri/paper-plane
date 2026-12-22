@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [Unreleased]
+
+### Added
+
+- The title menu shows the release version the build was stamped with, in the corner; the pause menu stays clean.
+
 ## [0.9.0] - 2026-12-22
 
 ### Added
