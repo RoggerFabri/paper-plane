@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STRINGS, t, resolveLocale } from '../src/strings.js';
+import { STRINGS, t, resolveLocale, LANGUAGES, languageName } from '../src/strings.js';
 
 test('{name} placeholders are substituted, and one with no value is left visible', () => {
   assert.equal(t('en', 'time.fallback', { s: 45 }), 'Time: 45s');
@@ -45,4 +45,10 @@ test('every key exists in both languages, with the same placeholders', () => {
     assert.ok(text && STRINGS['pt-BR'][key], `empty ${key}`);
     assert.deepEqual(holes(STRINGS['pt-BR'][key]), holes(text), key);
   }
+});
+
+test('each language names itself and the list is ordered en first', () => {
+  assert.equal(languageName('en'), 'English');
+  assert.equal(languageName('pt-BR'), 'Português');
+  assert.deepEqual(LANGUAGES, ['en', 'pt-BR']);
 });

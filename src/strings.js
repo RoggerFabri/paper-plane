@@ -8,6 +8,7 @@ export const STRINGS = {
     'menu.quit': 'Quit',
     'menu.zen': 'Zen Mode',
     'menu.quality': 'Quality',
+    'menu.language': 'Language',
     'menu.pitch': 'Up/Down',
     'menu.music': 'Music',
     'menu.sounds': 'Sounds',
@@ -52,6 +53,7 @@ export const STRINGS = {
     'menu.quit': 'Sair',
     'menu.zen': 'Modo Zen',
     'menu.quality': 'Qualidade',
+    'menu.language': 'Idioma',
     'menu.pitch': 'Cima/Baixo',
     'menu.music': 'Música',
     'menu.sounds': 'Sons',
@@ -97,6 +99,11 @@ function match(raw) {
   const primary = String(raw ?? '').toLowerCase().split(/[-_]/)[0];
   return Object.keys(STRINGS).find((lang) => lang.split('-')[0] === primary);
 }
+
+export const LANGUAGES = ['en', 'pt-BR'];
+
+// Each language names itself in its own voice, the way menu language lists do.
+export const languageName = (lang) => (lang === 'pt-BR' ? 'Português' : 'English');
 
 // The first candidate naming a supported language, else English.
 export function resolveLocale(...candidates) {

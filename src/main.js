@@ -6,7 +6,7 @@ import { QUALITY_LEVELS, levelEffects, loadQuality, saveQuality } from './qualit
 import { SCENES, SCENE_ORDER } from './scenes.js';
 import { createScenePicker } from './scene-picker.js';
 import { controlCopy } from './control-help.js';
-import { t, resolveLocale } from './strings.js';
+import { t, resolveLocale, LANGUAGES, languageName } from './strings.js';
 import { Birds } from './birds.js';
 import { Balloons } from './balloons.js';
 import { Boats } from './boats.js';
@@ -25,8 +25,8 @@ const launch = JSON.parse(window.webOSSystem?.launchParams || window.PalmSystem?
 const query = new URLSearchParams(location.search);
 const debug = !!launch.debug || query.has('debug');
 const $ = (id) => document.getElementById(id);
-// Menu and hint language, fixed for the whole launch: launch param, then ?lang=, then the browser's.
-const LANG = resolveLocale(launch.lang, query.get('lang'), navigator.language);
+// Menu and hint language: launch param, then ?lang=, then the saved choice, then the browser's.
+let LANG = resolveLocale(launch.lang, query.get('lang'), localStorage.getItem('lang'), navigator.language);
 const tr = (key) => t(LANG, key);
 document.documentElement.lang = LANG;
 $('hint').textContent = tr('hint.stalled');
@@ -160,6 +160,16 @@ function toggleZen(button) {
   report('zen', { on: zenMode });
 }
 const qualityLabel = () => `${tr('menu.quality')}: ${tr(`quality.${quality.level}`)}`;
+const languageLabel = () => `${tr('menu.language')}: ${languageName(LANG)}`;
+function cycleLanguage() {
+  LANG = LANGUAGES[(LANGUAGES.indexOf(LANG) + 1) % LANGUAGES.length];
+  localStorage.setItem('lang', LANG);
+  document.documentElement.lang = LANG;
+  scenePicker = makeScenePicker(); // the pills' names are frozen at build, so rebuild them too
+  report('lang', { lang: LANG });
+  // Every label changes at once, so the whole menu rebuilds with focus kept on this button.
+  showMenu(state === 'title' ? 'title' : 'pause', languageLabel());
+}
 function cycleQuality(button) {
   const level = QUALITY_LEVELS[(QUALITY_LEVELS.indexOf(quality.level) + 1) % QUALITY_LEVELS.length];
   Object.assign(quality, { level }, levelEffects(level));
@@ -170,7 +180,9 @@ function cycleQuality(button) {
   report('quality', { quality: level });
 }
 
-const scenePicker = createScenePicker(tr('scene.picker'), SCENE_ORDER.map((id) => [id, tr(SCENES[id].nameKey)]), sceneId, setScene);
+const makeScenePicker = () =>
+  createScenePicker(tr('scene.picker'), SCENE_ORDER.map((id) => [id, tr(SCENES[id].nameKey)]), sceneId, setScene);
+let scenePicker = makeScenePicker();
 
 function setScene(id) {
   if (id === sceneId) return;
@@ -237,7 +249,8 @@ function exitApp() {
 // Deep Space has a single fixed time, so its menu has no Time button at all.
 const timeRow = () => (hasTimeModes() ? [[timeLabel(), nextTime]] : []);
 const menuOptions = () => [
-  scenePicker.element, ...tiltButton(), [zenLabel(), toggleZen], [qualityLabel(), cycleQuality], ...timeRow(),
+  scenePicker.element, ...tiltButton(), [zenLabel(), toggleZen], [qualityLabel(), cycleQuality],
+  [languageLabel(), cycleLanguage], ...timeRow(),
   [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds],
 ];
 const MENUS = {
@@ -283,7 +296,7 @@ function syncTimeButton() {
   }
 }
 
-function showMenu(name) {
+function showMenu(name, focusPrefix) {
   setCursorHidden(false);
   const m = MENUS[name]();
   $('title').textContent = m.title;
@@ -307,7 +320,8 @@ function showMenu(name) {
   }));
   $('overlay').classList.add('show');
   document.body.classList.remove('playing');
-  box.firstChild.focus();
+  const kept = focusPrefix && [...box.querySelectorAll('button')].find((b) => b.textContent.startsWith(focusPrefix));
+  (kept ?? box.firstChild).focus();
 }
 function hideMenu() {
   setCursorHidden(true);
