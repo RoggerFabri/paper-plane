@@ -1,0 +1,26 @@
+// The graphics quality setting: the levels, what each one trades, and how the choice is stored.
+// Pure (no DOM, no three.js); the app owns applying it to the renderer and the worlds.
+export const QUALITY_LEVELS = ['low', 'medium', 'high'];
+
+const KEY = 'quality';
+
+// pixelRatio: renderer resolution. lodMul: scales the ring at which tiles switch to their far variants.
+// density: share of each crowd that is drawn.
+const EFFECTS = {
+  low: { pixelRatio: 0.75, lodMul: 0.6, density: 0.5 },
+  medium: { pixelRatio: 1, lodMul: 1, density: 1 },
+  high: { pixelRatio: 1, lodMul: 1.4, density: 1 },
+};
+
+export const levelEffects = (level) => EFFECTS[level];
+
+// storage: { getItem }. Anything but a known level (missing, or written by some other build) gives fallback.
+export function loadQuality(storage, fallback = 'medium') {
+  const stored = storage.getItem(KEY);
+  return QUALITY_LEVELS.includes(stored) ? stored : fallback;
+}
+
+// storage: { setItem }.
+export function saveQuality(storage, level) {
+  storage.setItem(KEY, level);
+}
