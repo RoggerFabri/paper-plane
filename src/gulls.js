@@ -1,5 +1,7 @@
 // White, dark-tipped gulls circling fishing boats and coastal villages in a single draw.
+// A flock the plane passes close to scatters and then rejoins its orbit (see creature-reaction.js).
 import * as THREE from 'three';
+import { GULL_RADIUS, createDisturbance, disturb, scatterOffset } from './creature-reaction.js';
 
 const FLOCK_SIZE = 3;
 
@@ -47,12 +49,20 @@ export class Gulls {
     // At most two small islands per tile. Submit only the active flocks.
     const count = FLOCK_SIZE * (this.fishing.length + 2 * (2 * land.radius + 1) ** 2);
     const geo = gullGeometry();
+    // The wing beat is phased by altitude; aLift takes a scatter's climb back out so the beat doesn't stutter.
+    this.lift = new THREE.InstancedBufferAttribute(new Float32Array(count), 1).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aLift', this.lift);
+    this.lifted = false;
+    // Only flocks that are reacting, keyed by boat or by the island orbit's seed so a tile rebuild keeps them.
+    this.disturbed = new Map();
+    this.idle = new Float32Array(FLOCK_SIZE * 3);
+    this.offset = { x: 0, y: 0, z: 0, heading: 0, weight: 0 };
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = this.time;
-      shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
+      shader.vertexShader = `uniform float uTime;\nattribute float aLift;\n${shader.vertexShader}`.replace(
         '#include <begin_vertex>', `#include <begin_vertex>
-          float phase = instanceMatrix[3].y * 1.7;
+          float phase = (instanceMatrix[3].y - aLift) * 1.7;
           float wingSpan = max(abs(position.x) - 0.1, 0.0);
           float flapping = smoothstep(-0.55, -0.2, sin(uTime * 0.4 + phase * 0.37));
           float wingAngle = 0.1 + flapping * sin(uTime * 3.8 + phase) * 0.6;
@@ -71,32 +81,79 @@ export class Gulls {
     this.flockSize = Math.round(FLOCK_SIZE * density);
   }
 
-  circle(anchor, radius, altitude, phase) {
-    const { bird, mesh } = this;
+  circle(anchor, radius, altitude, phase, key, dt, focus) {
+    const { bird, mesh, idle, flockSize } = this;
     const direction = phase < 0 ? -1 : 1;
     const angle = phase + direction * this.time.value * Math.min(0.58, 14 / radius);
-    for (let i = 0; i < this.flockSize; i++) {
+    let nearest = 0, best = Infinity;
+    for (let i = 0; i < flockSize; i++) {
       const a = angle + i * 2.2;
       const r = radius * (0.9 + 0.1 * i);
-      bird.position.set(anchor.x + Math.sin(a) * r, altitude + 2 * i + Math.sin(a * 2), anchor.z + Math.cos(a) * r);
-      bird.rotation.set(0, a - direction * Math.PI / 2, direction * 0.35, 'YXZ');
+      const x = anchor.x + Math.sin(a) * r, y = altitude + 2 * i + Math.sin(a * 2), z = anchor.z + Math.cos(a) * r;
+      idle[i * 3] = x; idle[i * 3 + 1] = y; idle[i * 3 + 2] = z;
+      const d2 = (x - focus.x) ** 2 + (y - focus.y) ** 2 + (z - focus.z) ** 2;
+      if (d2 < best) { best = d2; nearest = i; }
+    }
+
+    let calm = this.disturbed.size ? this.disturbed.get(key) : undefined;
+    if (calm || best < GULL_RADIUS * GULL_RADIUS) {
+      const started = !calm;
+      calm ??= { ...createDisturbance(), awayX: 1, awayZ: 0, turns: new Float32Array(FLOCK_SIZE) };
+      if (!disturb(calm, dt, Math.sqrt(best), GULL_RADIUS)) {
+        this.disturbed.delete(key);
+        calm = undefined;
+      } else if (started) {
+        const dx = idle[nearest * 3] - focus.x, dz = idle[nearest * 3 + 2] - focus.z;
+        const d = Math.hypot(dx, dz);
+        if (d) { calm.awayX = dx / d; calm.awayZ = dz / d; }
+        // Fix which way round each gull turns now: re-deriving it every frame would flip it mid-turn.
+        for (let i = 0; i < flockSize; i++) {
+          const { heading } = scatterOffset(this.offset, 0, 0, phase + i * 7, calm.awayX, calm.awayZ);
+          const turn = heading - (angle + i * 2.2 - direction * Math.PI / 2);
+          calm.turns[i] = Math.atan2(Math.sin(turn), Math.cos(turn));
+        }
+        this.disturbed.set(key, calm);
+      }
+    }
+
+    for (let i = 0; i < flockSize; i++) {
+      bird.position.set(idle[i * 3], idle[i * 3 + 1], idle[i * 3 + 2]);
+      let yaw = angle + i * 2.2 - direction * Math.PI / 2;
+      let bank = direction * 0.35;
+      if (calm) {
+        const o = scatterOffset(this.offset, calm.level, calm.elapsed, phase + i * 7, calm.awayX, calm.awayZ);
+        bird.position.x += o.x; bird.position.y += o.y; bird.position.z += o.z;
+        yaw += calm.turns[i] * o.weight;
+        bank *= 1 - o.weight;
+        this.lift.array[mesh.count] = o.y;
+        this.lifted = true;
+      }
+      bird.rotation.set(0, yaw, bank, 'YXZ');
       bird.scale.setScalar(2.4 - 0.2 * i);
       bird.updateMatrix();
       mesh.setMatrixAt(mesh.count++, bird.matrix);
     }
   }
 
-  update(dt) {
+  // focus: the plane's position.
+  update(dt, focus) {
     this.time.value += dt;
     this.mesh.count = 0;
-    for (const b of this.fishing) this.circle(b, 16, 20, b.phase - 5);
+    // Clear last frame's climbs (instances can change slots), and upload once more so they are gone on the GPU.
+    const wasLifted = this.lifted;
+    if (wasLifted) this.lift.array.fill(0);
+    this.lifted = false;
+    const step = Math.min(dt, 0.1);
+    for (const b of this.fishing) this.circle(b, 16, 20, b.phase - 5, b, step, focus);
     // Seed orbits from world positions, not tile order: incoming islands get
     // flocks immediately and continuing ones don't jump when the grid scrolls.
     for (const { variant, position, scale } of this.land.items) {
       if (variant < 4) continue; // wild islands and farms
-      this.circle(position, scale.x * 0.86, 45 + scale.y * 0.4, position.x * 0.13 + position.z * 0.17);
+      const seed = position.x * 0.13 + position.z * 0.17;
+      this.circle(position, scale.x * 0.86, 45 + scale.y * 0.4, seed, seed, step, focus);
     }
     this.mesh.instanceMatrix.needsUpdate = true;
+    if (wasLifted || this.lifted) this.lift.needsUpdate = true;
   }
 
   dispose() {

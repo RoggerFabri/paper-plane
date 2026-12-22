@@ -50,7 +50,7 @@ test('gulls follow a fishing boat and repopulate villages after the old tiles le
   for (let i = 0; i < 12; i++) {
     boat.x = i * 420;
     land.items = [village(boat.x + 300)];
-    gulls.update(0.05);
+    gulls.update(0.05, { x: boat.x, y: 1000, z: 0 }); // plane far overhead: nobody reacts
     assert.ok(near(boat.x, 30) && near(boat.x + 300, 60));
   }
   gulls.dispose();

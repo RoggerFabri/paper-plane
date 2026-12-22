@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [Unreleased]
+
+### Added
+
+- Wildlife notices you: skim past gulls and they scatter, fly close to birds or butterflies and they swirl up, then everyone settles back a couple of seconds after you have gone.
+
 ## [0.8.0] - 2026-12-22
 
 ### Added

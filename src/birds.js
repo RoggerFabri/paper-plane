@@ -2,7 +2,9 @@
 // each). Flapping happens in the vertex shader (per-creature phase; birds glide now and then, butterflies never
 // stop); flocks wander on slow curves and are moved to a spot far ahead of the player, inside the fog, once they
 // fall too far behind.
+// A flock the plane passes close to swirls up and settles again (see creature-reaction.js).
 import * as THREE from 'three';
+import { FLOCK_RADIUS, createDisturbance, disturb, swirlOffset } from './creature-reaction.js';
 
 const FLOCK_SIZES = [5, 4, 6, 3];
 const BIRD_COUNT = FLOCK_SIZES.reduce((a, b) => a + b, 0);
@@ -11,6 +13,8 @@ const SPAWN_MIN = 650;
 const SPAWN_MAX = 850;
 const MIN_ALT = 40;
 const MAX_ALT = 200;
+// No creature sits further than this from its flock's centre.
+const FLOCK_SPREAD = 45;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -131,6 +135,7 @@ export class Birds {
       this.flocks.push({
         first: n, size, x: 0, y: 0, z: 0, heading: 0, speed: rand(...style.speed), turn: 0, bank: 0,
         baseAlt: 0, phase: Math.random() * 100, weave: rand(0.05, 0.1),
+        calm: createDisturbance(), awayX: 0, awayZ: 0,
       });
       for (let k = 0; k < size; k++, n++) {
         const side = k % 2 ? 1 : -1;
@@ -156,6 +161,7 @@ export class Birds {
     this._quat = new THREE.Quaternion();
     this._euler = new THREE.Euler();
     this._matrix = new THREE.Matrix4();
+    this._offset = { x: 0, y: 0, z: 0, yaw: 0, roll: 0 };
   }
 
   // Draws the first `density` share of the creatures.
@@ -165,6 +171,7 @@ export class Birds {
 
   // Puts a flock at a random spot at the given distance range, within `spread` radians of the player's direction.
   place(flock, focus, minDist, maxDist, spread) {
+    flock.calm = createDisturbance();
     const a = Math.atan2(-this.fx, -this.fz) + rand(-spread, spread);   // bearing, 0 = towards -Z
     const d = rand(minDist, maxDist);
     flock.x = focus.x - Math.sin(a) * d;
@@ -173,6 +180,32 @@ export class Birds {
     flock.y = flock.baseAlt;
     // Head roughly towards the player's neighbourhood so the flock crosses the view instead of flying away.
     flock.heading = Math.atan2(-(focus.x - flock.x), -(focus.z - flock.z)) + rand(-1.2, 1.2);
+  }
+
+  // Starts, sustains or settles the flock's reaction to a plane at `focus`; only drawn creatures can notice it.
+  react(f, dt, focus) {
+    const dx = f.x - focus.x, dz = f.z - focus.z;
+    const reach = FLOCK_RADIUS + FLOCK_SPREAD;
+    const near = dx * dx + dz * dz < reach * reach;
+    if (!near && !f.calm.level) return;
+    let best = Infinity;
+    const end = Math.min(f.first + f.size, this.mesh.count);
+    if (near) {
+      const sh = Math.sin(f.heading), ch = Math.cos(f.heading);
+      for (let i = f.first; i < end; i++) {
+        const side = this.slots[i * 3], back = this.slots[i * 3 + 2];
+        const x = dx + ch * side + sh * back;
+        const y = f.y + this.slots[i * 3 + 1] - focus.y;
+        const z = dz - sh * side + ch * back;
+        best = Math.min(best, x * x + y * y + z * z);
+      }
+    }
+    const started = !f.calm.level;
+    if (disturb(f.calm, dt, Math.sqrt(best), FLOCK_RADIUS) && started) {
+      const d = Math.hypot(dx, dz);
+      f.awayX = d ? dx / d : 1;
+      f.awayZ = d ? dz / d : 0;
+    }
   }
 
   update(dt, focus) {
@@ -209,6 +242,7 @@ export class Birds {
       f.z -= Math.cos(f.heading) * f.speed * dt;
       f.y = f.baseAlt + Math.sin(t * 0.1 + f.phase) * 12;
 
+      this.react(f, dt, focus);
       const sh = Math.sin(f.heading), ch = Math.cos(f.heading);
       for (let i = f.first; i < f.first + f.size; i++) {
         const w = t * 0.6 + this.wobble[i];
@@ -218,6 +252,12 @@ export class Birds {
         // right = (cos h, 0, -sin h), behind = (sin h, 0, cos h)
         pos.set(f.x + ch * side + sh * back, f.y + up, f.z - sh * side + ch * back);
         euler.set(Math.sin(w * 1.3) * 0.05, f.heading + Math.sin(w) * 0.04, f.bank + Math.sin(w * 0.8) * 0.08, 'YXZ');
+        if (f.calm.level && i < this.mesh.count) {
+          const o = swirlOffset(this._offset, f.calm.level, f.calm.elapsed, this.wobble[i], f.awayX, f.awayZ);
+          pos.x += o.x; pos.y += o.y; pos.z += o.z;
+          euler.y += o.yaw;
+          euler.z += o.roll;
+        }
         quat.setFromEuler(euler);
         const s = this.scales[i];
         scale.set(s, s, s);

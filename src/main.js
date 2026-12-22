@@ -537,7 +537,7 @@ function frame(now) {
   birds?.update(dt, plane.position);
   balloons?.update(dt, plane.position);
   boats?.update(dt, plane.position);
-  gulls?.update(dt);
+  gulls?.update(dt, plane.position);
   renderer.render(scene, camera);
   updateHud();
 
