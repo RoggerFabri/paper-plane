@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The speed bar moved to the bottom centre, shrank, went pale, fades back when ignored, and hides in Zen Mode.
+
 ### Added
 
 - A Language button in the title and pause menus cycles English and Brazilian Portuguese, remembers the choice, and relabels the whole menu at once.

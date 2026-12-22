@@ -12,8 +12,9 @@
     .hud { position: fixed; display: none; text-shadow: 0 2px 8px rgba(40, 30, 60, 0.45); pointer-events: none; }
     body.playing .hud { display: block; }
 
-    #speed { bottom: 56px; left: 64px; width: 280px; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
-    #speedFill { height: 100%; width: 40%; background: linear-gradient(90deg, #fff3c4, #ffb347); }
+    /* Reference info, not an instrument: small, pale, centred, and fading back when ignored. */
+    #speed { bottom: 40px; left: 50%; transform: translateX(-50%); width: 180px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); overflow: hidden; transition: opacity 0.8s ease; }
+    #speedFill { height: 100%; width: 40%; background: rgba(255, 255, 255, 0.7); }
 
     #arrow { width: 0; height: 0; border-top: 22px solid transparent; border-bottom: 22px solid transparent; border-left: 40px solid #ffc83d; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)); }
 
@@ -70,7 +71,7 @@
       #overlay .scene-picker { gap: 8px; }
       #overlay .scene-picker button { min-height: 44px; padding: 8px 14px; font-size: 15px; }
       #help { font-size: 13px; margin: 22px 4vw 0; }
-      #speed { left: 24px; bottom: 32px; width: min(280px, calc(100vw - 48px)); }
+      #speed { bottom: 28px; width: min(180px, 60vw); }
       .note { font-size: 15px; padding: 9px 16px; white-space: normal; max-width: calc(100vw - 24px); text-align: center; }
       .landmark { font-size: 14px; letter-spacing: 0.22em; }
       .landmark .dot { width: 3px; height: 3px; margin-right: 8px; }

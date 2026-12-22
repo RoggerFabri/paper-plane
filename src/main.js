@@ -20,6 +20,7 @@ import { FLIGHT, createFlightState, stepFlight } from './flight.js';
 import { nudgeOffSpaceBodies } from './space-flight.js';
 import { SPACE_LANDMARKS } from './deep-space.js';
 import { createReveals, updateReveals } from './landmark-reveal.js';
+import { createSpeedFade, stepSpeedFade } from './speed-fade.js';
 import { SoundScape } from './audio.js';
 
 const launch = JSON.parse(window.webOSSystem?.launchParams || window.PalmSystem?.launchParams || '{}');
@@ -157,6 +158,7 @@ function toggleZen(button) {
   button.setAttribute('aria-pressed', zenMode ? 'true' : 'false');
   if (zenMode) rings.clear();
   else if (state !== 'title') rings.reset(flight); // the course resumes from the live flight, never a reset of it
+  syncSpeedHidden();
   report('zen', { on: zenMode });
 }
 const qualityLabel = () => `${tr('menu.quality')}: ${tr(`quality.${quality.level}`)}`;
@@ -493,8 +495,19 @@ function setText(id, text) {
   $(id).textContent = text;
 }
 
-function updateHud() {
-  $('speedFill').style.width = `${((flight.speed - FLIGHT.minSpeed) / (FLIGHT.maxSpeed - FLIGHT.minSpeed)) * 100}%`;
+const speedFade = createSpeedFade(flight.speed);
+let speedOpacity = -1;
+function syncSpeedHidden() {
+  $('speed').style.display = zenMode ? 'none' : '';
+}
+function updateHud(dt) {
+  const speedNorm = (flight.speed - FLIGHT.minSpeed) / (FLIGHT.maxSpeed - FLIGHT.minSpeed);
+  $('speedFill').style.width = `${speedNorm * 100}%`;
+  const wanted = stepSpeedFade(speedFade, flight.speed, dt);
+  if (wanted !== speedOpacity) {
+    speedOpacity = wanted;
+    $('speed').style.opacity = wanted;
+  }
   $('hint').classList.toggle('show', state === 'play' && input.stalled);
 
   const ring = rings.current;
@@ -573,7 +586,7 @@ function frame(now) {
   boats?.update(dt, plane.position);
   gulls?.update(dt, plane.position);
   renderer.render(scene, camera);
-  updateHud();
+  updateHud(dt);
 
   frames++;
   if (now - fpsAt >= 1000) {
@@ -600,5 +613,6 @@ if (debug) window.__game = {
 };
 report('launch', { launch, ua: navigator.userAgent, antialias, quality: quality.level, scene: sceneId });
 placeCamera(0);
+syncSpeedHidden();
 showMenu('title');
 requestAnimationFrame(frame);
