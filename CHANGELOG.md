@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [Unreleased]
+
+### Changed
+
+- Quality, Language, Time, Up/Down, Music and Sounds moved from the title and pause menus into an **Options** menu with a Back button.
+
 ## [0.9.4] - 2026-12-22
 
 ### Changed

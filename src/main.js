@@ -56,7 +56,7 @@ fetch('./appinfo.json')
   .then((r) => r.json())
   .then((j) => {
     appVersionText = `v${j.version}`;
-    if (state === 'title') {
+    if (openMenu === 'title') {
       $('version').textContent = appVersionText;
       $('version').hidden = false;
     }
@@ -171,7 +171,7 @@ function cycleLanguage() {
   scenePicker = makeScenePicker(); // the pills' names are frozen at build, so rebuild them too
   report('lang', { lang: LANG });
   // Every label changes at once, so the whole menu rebuilds with focus kept on this button.
-  showMenu(state === 'title' ? 'title' : 'pause', languageLabel());
+  showMenu(openMenu, languageLabel());
 }
 function cycleQuality(button) {
   const level = QUALITY_LEVELS[(QUALITY_LEVELS.indexOf(quality.level) + 1) % QUALITY_LEVELS.length];
@@ -219,9 +219,6 @@ function setScene(id) {
   // runs there anyway once they do.)
   if (world.space) placeCamera(0);
   if (state !== 'title' && !zenMode) rings.reset(flight);
-  // The Time button shows the new scene's modes right away (or steps aside in Deep Space); the menu is
-  // not rebuilt, so focus stays put.
-  syncTimeButton();
   report('scene', { scene: sceneId });
 }
 // Cycles the current scene's time modes on the live world; fixed modes jump straight to their hour.
@@ -249,21 +246,25 @@ function exitApp() {
   if (window.webOS?.platformBack) window.webOS.platformBack();
   else window.close();
 }
-// Deep Space has a single fixed time, so its menu has no Time button at all.
 const timeRow = () => (hasTimeModes() ? [[timeLabel(), nextTime]] : []);
-const menuOptions = () => [
-  scenePicker.element, ...tiltButton(), [zenLabel(), toggleZen], [qualityLabel(), cycleQuality],
-  [languageLabel(), cycleLanguage], ...timeRow(),
-  [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds],
-];
+// The rows title and pause share; the rest of the settings live under Options.
+const flightRows = () => [scenePicker.element, ...tiltButton(), [zenLabel(), toggleZen], [tr('menu.options'), openOptions]];
 const MENUS = {
   title: () => ({
     title: 'Paper Plane',
-    buttons: [[tr('menu.fly'), start], ...menuOptions()],
+    buttons: [[tr('menu.fly'), start], ...flightRows()],
   }),
   pause: () => ({
     title: tr('menu.paused'),
-    buttons: [[tr('menu.resume'), resume], ...menuOptions(), [tr('menu.quit'), exitApp]],
+    buttons: [[tr('menu.resume'), resume], ...flightRows(), [tr('menu.quit'), exitApp]],
+  }),
+  options: () => ({
+    title: tr('menu.options'),
+    buttons: [
+      [qualityLabel(), cycleQuality], [languageLabel(), cycleLanguage], ...timeRow(),
+      [pitchLabel(), togglePitch], [musicLabel(), toggleMusic], [soundsLabel(), toggleSounds],
+      [tr('menu.back'), closeOptions],
+    ],
   }),
 };
 
@@ -274,32 +275,20 @@ function setCursorHidden(hidden) {
   window.webOSSystem?.setCursor?.(hidden ? './cursor_blank.png' : 'default');
 }
 
-// The Time button of the open menu, so a scene switch can relabel it without rebuilding the menu.
-// Deep Space has one fixed time: there the button is taken out of the menu (and if it had the focus, the
-// pitch button takes it) and put back before the pitch button when a terrain scene returns.
-let timeButton = null;
-let pitchButton = null;
+// Deep Space has a single fixed time, so its Options have no Time button at all.
 const hasTimeModes = () => {
   const times = SCENES[sceneId].times;
   return !times || times.length > 1;
 };
-function syncTimeButton() {
-  if (hasTimeModes()) {
-    if (!timeButton) {
-      timeButton = document.createElement('button');
-      timeButton.addEventListener('click', () => nextTime(timeButton));
-      $('buttons').insertBefore(timeButton, pitchButton);
-    }
-    timeButton.textContent = timeLabel();
-  } else if (timeButton) {
-    const focused = document.activeElement === timeButton;
-    timeButton.remove();
-    timeButton = null;
-    if (focused) pitchButton.focus();
-  }
-}
+
+// The menu on screen. Options opens over the title or the pause menu without changing `state`, so
+// `state` also says where its Back button returns to.
+let openMenu = 'title';
+const openOptions = () => showMenu('options');
+const closeOptions = () => showMenu(state, tr('menu.options'));
 
 function showMenu(name, focusPrefix) {
+  openMenu = name;
   setCursorHidden(false);
   const m = MENUS[name]();
   $('title').textContent = m.title;
@@ -307,16 +296,12 @@ function showMenu(name, focusPrefix) {
   version.textContent = name === 'title' ? appVersionText : '';
   version.hidden = !version.textContent;
   $('help').textContent = controlCopy(controlFlags(), LANG).help;
-  timeButton = null;
-  pitchButton = null;
   const box = $('buttons');
   box.replaceChildren(...m.buttons.map((row) => {
     if (row === scenePicker.element) return row;
     const [label, fn] = row;
     const b = document.createElement('button');
     b.textContent = label;
-    if (fn === nextTime) timeButton = b;
-    if (fn === togglePitch) pitchButton = b;
     if (fn === toggleZen) b.setAttribute('aria-pressed', zenMode ? 'true' : 'false');
     b.addEventListener('click', () => fn(b));
     return b;
@@ -446,7 +431,8 @@ input.on('ok', () => {
   if (state === 'play') { input.recentre(); toast(tr('toast.recentred')); }
 });
 input.on('back', () => {
-  if (state === 'play') pause();
+  if (menuOpen() && openMenu === 'options') closeOptions();
+  else if (state === 'play') pause();
   else if (state === 'pause') resume();
   else exitApp();
 });
