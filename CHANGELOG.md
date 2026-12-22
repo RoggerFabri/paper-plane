@@ -5,9 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Contact shadows and baked occlusion ground the Candy props; Quality High now renders at the display's resolution on HiDPI screens (capped at 2x, and at 1x on TVs and low-memory devices).
+- The status report carries p95 frame time and long-frame counts, and the performance budget test covers a full live frame at every quality.
+
 ### Changed
 
 - Quality, Language, Time, Up/Down, Music and Sounds moved from the title and pause menus into an **Options** menu with a Back button.
+- Distant clouds and off-screen props are culled and only touched instance buffers are uploaded, cutting the triangle and upload spikes at tile crossings.
+- The sky draws last among opaque meshes, so covered sky pixels are no longer shaded.
+- Holding Back or Enter no longer punches through two menus at once.
 
 ## [0.9.5] - 2026-12-22
 
