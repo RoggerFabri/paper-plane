@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tiltFromGravity, axis } from '../src/tilt.js';
+import { tiltFromGravity, axis, rampKey, KEY_RAMP } from '../src/tilt.js';
 import { createFlightState, stepFlight, FLIGHT } from '../src/flight.js';
 
 const G = 9.81;
@@ -30,6 +30,36 @@ test('axis has a dead zone and saturates', () => {
   assert.equal(axis(0.02, 0.05, 0.7), 0);
   assert.equal(axis(-2, 0.05, 0.7), -1);
   assert.ok(Math.abs(axis(0.375, 0.05, 0.7) - 0.5) < 1e-9);
+});
+
+const holdKey = (from, target, seconds) => {
+  let v = from;
+  for (let i = 0; i < Math.round(seconds * 60); i++) v = rampKey(v, target, 1 / 60);
+  return v;
+};
+
+test('a tapped arrow key nudges, a held one reaches full deflection', () => {
+  const tap = holdKey(0, 1, 0.1);
+  assert.ok(tap > 0.1 && tap < 0.5, `tap=${tap}`);
+  assert.equal(holdKey(0, 1, KEY_RAMP.press + 0.05), 1);
+  assert.equal(holdKey(0, -1, KEY_RAMP.press + 0.05), -1);
+});
+
+test('a released arrow key settles at exactly zero, so the mouse can take over again', () => {
+  assert.equal(holdKey(1, 0, KEY_RAMP.release + 0.05), 0);
+  assert.equal(holdKey(-1, 0, KEY_RAMP.release + 0.05), 0);
+});
+
+test('reversing the arrow keys passes through centre without a jump', () => {
+  let v = 1;
+  let biggest = 0;
+  for (let i = 0; i < 60; i++) {
+    const next = rampKey(v, -1, 1 / 60);
+    biggest = Math.max(biggest, Math.abs(next - v));
+    v = next;
+  }
+  assert.equal(v, -1);
+  assert.ok(biggest < 0.1, `biggest=${biggest}`);
 });
 
 const fly = (input, seconds) => {

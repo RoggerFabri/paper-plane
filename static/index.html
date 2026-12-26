@@ -41,15 +41,15 @@
        stay on screen at any viewport. */
     #version { position: fixed; right: 22px; bottom: 14px; margin: 0; font-size: 18px; opacity: 0.5; letter-spacing: 0.08em; }
     #buttons { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-    #buttons button { min-width: 420px; padding: 18px 36px; border: 3px solid rgba(255, 255, 255, 0.7); border-radius: 48px; background: rgba(255, 255, 255, 0.12); color: #fff; font-family: inherit; font-size: 34px; font-weight: 600; line-height: 1; cursor: pointer; outline: none; }
+    #buttons button { min-width: 420px; padding: 18px 36px; border: 3px solid rgba(255, 255, 255, 0.7); border-radius: 48px; background: rgba(30, 40, 70, 0.55); color: #fff; font-family: inherit; font-size: 34px; font-weight: 600; line-height: 1; cursor: pointer; outline: none; }
     #buttons button:focus, #buttons button:hover { background: #ffc83d; border-color: #ffc83d; color: #3a2a10; text-shadow: none; }
-    /* Scene picker: a compact row of pills on the same translucent white as the menu buttons, the
-       warm #ffc83d focus kept from them. Chosen scene is the louder pill (brighter fill, solid
-       border, bold); unchosen stay quiet. The #overlay prefix keeps these winning over the
+    /* Scene picker: a compact row of pills on the same translucent navy as the menu buttons, the
+       warm #ffc83d focus kept from them. Chosen scene is the louder pill (near-white fill, dark
+       bold text); unchosen stay quiet. The #overlay prefix keeps these winning over the
        #buttons button rules wherever the picker sits inside the menu. */
     #overlay .scene-picker { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 100%; }
-    #overlay .scene-picker button { min-width: 0; padding: 10px 20px; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #fff; font-family: inherit; font-size: 22px; font-weight: 500; line-height: 1; cursor: pointer; outline: none; }
-    #overlay .scene-picker button[aria-pressed='true'] { background: rgba(255, 255, 255, 0.32); border-color: rgba(255, 255, 255, 0.95); font-weight: 700; }
+    #overlay .scene-picker button { min-width: 0; padding: 10px 20px; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 999px; background: rgba(30, 40, 70, 0.55); color: #fff; font-family: inherit; font-size: 22px; font-weight: 500; line-height: 1; cursor: pointer; outline: none; }
+    #overlay .scene-picker button[aria-pressed='true'] { background: rgba(255, 255, 255, 0.88); border-color: #fff; color: #1e2846; font-weight: 700; text-shadow: none; }
     #overlay .scene-picker button:focus, #overlay .scene-picker button:hover,
     #overlay .scene-picker button[aria-pressed='true']:focus, #overlay .scene-picker button[aria-pressed='true']:hover { background: #ffc83d; border-color: #ffc83d; color: #3a2a10; text-shadow: none; }
     #help { margin-top: 32px; font-size: 24px; opacity: 0.85; }
