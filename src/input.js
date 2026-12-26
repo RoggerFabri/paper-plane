@@ -2,7 +2,7 @@
 // Outputs bank/pitch in [-1, 1] (right / nose up positive) and throttle in [0, 1].
 import { MotionSensor } from './remote.js';
 import { PhoneMotion } from './gyro.js';
-import { tiltFromGravity, axis } from './tilt.js';
+import { tiltFromGravity, axis, rampKey } from './tilt.js';
 
 const DEG = Math.PI / 180;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -18,6 +18,9 @@ export class Input {
     this.neutralPitch = 0;
     this.tilt = null;
     this.keys = new Set();
+    this.keyBank = 0; // eased arrow-key deflection, see rampKey
+    this.keyPitch = 0;
+    this.updatedAt = null;
     this.pointer = null;
     this.handlers = { ok: [], back: [] };
     this.okAt = 0;
@@ -76,8 +79,10 @@ export class Input {
 
   update(now) {
     const k = this.keys;
-    const keyBank = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0);
-    const keyPitch = (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
+    const dt = Math.min(0.05, (now - (this.updatedAt ?? now)) / 1000);
+    this.updatedAt = now;
+    this.keyBank = rampKey(this.keyBank, (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0), dt);
+    this.keyPitch = rampKey(this.keyPitch, (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0), dt);
     let bank = 0;
     let pitch = 0;
     this.stalled = false;
@@ -89,10 +94,10 @@ export class Input {
       this.source = 'phone';
       bank = axis(this.tilt.rollRight, 3 * DEG, 40 * DEG);
       pitch = axis(this.tilt.pitchUp, 3 * DEG, 30 * DEG);
-    } else if (keyBank || keyPitch) {
+    } else if (this.keyBank || this.keyPitch) {
       this.source = 'keys';
-      bank = keyBank;
-      pitch = keyPitch;
+      bank = this.keyBank;
+      pitch = this.keyPitch;
     } else if (this.motion.available) {
       // No fresh readings: the pointer hid. Level out until the remote moves again.
       this.source = 'remote';

@@ -17,3 +17,13 @@ export function axis(angle, deadZone, full) {
   if (a <= deadZone) return 0;
   return Math.sign(angle) * Math.min(1, (a - deadZone) / (full - deadZone));
 }
+
+// Arrow keys are all or nothing; this eases one towards full deflection so a tap is a nudge, not a snap.
+// Seconds from centre to full, and from full back to centre (also used on the way through a reversal).
+export const KEY_RAMP = { press: 0.35, release: 0.2 };
+
+export function rampKey(current, target, dt) {
+  const pressing = target !== 0 && current * target >= 0;
+  const step = dt / (pressing ? KEY_RAMP.press : KEY_RAMP.release);
+  return current + Math.max(-step, Math.min(step, target - current));
+}

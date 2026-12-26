@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [0.9.7] - 2026-12-26
+
+### Changed
+
+- Arrow keys ease into and out of a turn instead of snapping to full tilt, so a tap nudges the plane and the view no longer shakes; holding a key still reaches full bank.
+- Menu buttons and scene pills have a dark translucent fill, and the chosen scene is near-white with dark text, so labels stay readable over a busy view.
+
 ## [0.9.6] - 2026-12-22
 
 ### Added
@@ -128,6 +135,7 @@ First public release.
 - CI that lints, tests and packages on every push and pull request; tag pushes publish a GitHub Release with the `.ipk` and a Homebrew Channel manifest (`com.rogger.paperplane.manifest.json`, sha256 of the package).
 - MIT license.
 
+[0.9.7]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.7
 [0.9.4]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.4
 [0.9.3]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.3
 [0.9.2]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.2
