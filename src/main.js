@@ -17,6 +17,7 @@ import { Rings } from './rings.js';
 import { waterHeight } from './water.js';
 import { Input } from './input.js';
 import { FLIGHT, createFlightState, stepFlight } from './flight.js';
+import { pickStart, startOverride } from './start-pick.js';
 import { nudgeOffSpaceBodies } from './space-flight.js';
 import { SPACE_LANDMARKS } from './deep-space.js';
 import { createReveals, updateReveals } from './landmark-reveal.js';
@@ -140,6 +141,20 @@ addEventListener('mousedown', () => sound.start());
 addEventListener('keydown', () => sound.start());
 
 const flight = createFlightState();
+// A launch opens on one of the scene's starts, not the one the launch before it had. ?start=<index> (or launch
+// param start) picks one for testing and is not remembered; anything else than an index in the list is ignored.
+function launchStart() {
+  const { starts } = SCENES[sceneId];
+  if (!starts) return;
+  const key = `start.${sceneId}`;
+  let index = startOverride(starts.length, launch.start, query.get('start'));
+  if (index === undefined) {
+    index = pickStart(starts.length, Math.random(), localStorage.getItem(key));
+    localStorage.setItem(key, index);
+  }
+  Object.assign(flight, starts[index]);
+}
+launchStart();
 // Deep Space's neighbourhood sits at fixed world coordinates, so entering it (at launch or from the menu)
 // drops the plane at the scene's spawn instead of carrying the previous world's position across. Scenes
 // without a spawn keep flying on from wherever they were, as before.
