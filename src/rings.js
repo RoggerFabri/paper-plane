@@ -13,6 +13,13 @@ const CONFETTI = 70; // sprinkles per burst
 const CONFETTI_LIFE = 1.4; // seconds
 const SPRINKLES = [0xff4f86, 0xff8a3d, 0xffcc33, 0x5fcf6f, 0x4fb8ff, 0xb57bff, 0xfffaf6];
 
+function sprinkleGeometry() {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CONFETTI * 3), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(CONFETTI * 3), 3));
+  return geo;
+}
+
 export class Rings {
   // groundHeight(x, z): world height of the land there (-Infinity over water), so rings never sit inside a hill.
   // style: { geometry(), target, next, confetti, route? } from the scene (see scenes.js); the ring's radius is RADIUS.
@@ -22,6 +29,10 @@ export class Rings {
     this.list = [];
     this.bursts = [];
     this.sprinkles = [];
+    // One stand-in per material a ring ever shows. three.js deletes a shader program along with the last material
+    // using it, so these keep every ring program alive between rings and through clear(). They are never added to
+    // the scene, only handed to renderer.compile (see warmUp in main.js).
+    this.prototypes = new THREE.Group();
     this.route = null;
     this.routeIndex = 0;
     this.last = new THREE.Vector3();
@@ -29,17 +40,24 @@ export class Rings {
     this.setStyle(style);
   }
 
-  // Swaps the ring look; call reset() afterwards to lay out new rings.
+  // Swaps the ring look; call reset() afterwards to lay out new rings, and compile the new prototypes.
   setStyle({ geometry, target, next, confetti, route }) {
-    this.geo?.dispose();
-    this.target?.dispose();
-    this.next?.dispose();
+    const old = this.prototypes.children.flatMap((o) => [o.geometry, o.material]);
+    for (const resource of new Set(old)) resource.dispose(); // the three meshes share one geometry
+    this.prototypes.clear();
     this.confetti = confetti;
     this.route = route && route.length > 1 ? route : null;
     this.routeIndex = 0;
     this.geo = geometry();
     this.target = new THREE.MeshLambertMaterial({ flatShading: true, ...target });
     this.next = new THREE.MeshLambertMaterial({ flatShading: true, ...next });
+    this.fading = this.target.clone();
+    this.fading.transparent = true;
+    for (const material of [this.target, this.next, this.fading]) this.prototypes.add(new THREE.Mesh(this.geo, material));
+    if (confetti) {
+      this.sprinkle = new THREE.PointsMaterial({ size: 0.7, vertexColors: true, transparent: true, depthWrite: false });
+      this.prototypes.add(new THREE.Points(sprinkleGeometry(), this.sprinkle));
+    }
   }
 
   // Takes every ring, burst and sprinkle out of the scene (Zen Mode flies ring-free). reset()
@@ -148,17 +166,16 @@ export class Rings {
   }
 
   burst(ring) {
-    const material = this.target.clone();
-    material.transparent = true;
-    ring.material = material;
+    ring.material = this.fading.clone(); // its own copy: each burst fades by itself
     this.bursts.push({ mesh: ring, age: 0 });
     if (this.confetti) this.spawnSprinkles(ring.position);
   }
 
   // A puff of coloured sprinkles thrown out from the ring, falling and fading.
   spawnSprinkles(at) {
-    const pos = new Float32Array(CONFETTI * 3);
-    const col = new Float32Array(CONFETTI * 3);
+    const geo = sprinkleGeometry();
+    const pos = geo.attributes.position.array;
+    const col = geo.attributes.color.array;
     const vel = new Float32Array(CONFETTI * 3);
     const c = new THREE.Color();
     for (let i = 0; i < CONFETTI; i++) {
@@ -170,10 +187,7 @@ export class Rings {
       c.set(SPRINKLES[i % SPRINKLES.length]);
       col.set([c.r, c.g, c.b], i * 3);
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.7, vertexColors: true, transparent: true, depthWrite: false }));
+    const points = new THREE.Points(geo, this.sprinkle.clone());
     points.frustumCulled = false;
     this.scene.add(points);
     this.sprinkles.push({ points, vel, age: 0 });
