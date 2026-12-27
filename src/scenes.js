@@ -19,6 +19,10 @@
 //          hidden there (times holds the single fixed preset).
 //   spawn: { x, y, z, heading }: where the plane enters the scene (Deep Space only; the other scenes keep
 //          flying on from wherever the last one left off);
+//   starts: [{ x, y, z, heading }, ...]: hand-picked opening views, one drawn at random at each launch and never the
+//          same one twice running (see start-pick.js); switching scenes ignores them. Keep them within about 3,000
+//          units of the origin, with a landmark ahead and nothing to climb over in the first 8 seconds
+//          (tests/starts.test.js checks);
 //   clouds: { colors, puffs: [min, max] }, mountains: { far: [top, bottom], near: [top, bottom] },
 //   rings: { geometry(), target, next, route? }: ring mesh and material settings for the ring to fly through
 //          and the ones after; route lays them along a fixed path instead of ahead of the plane;
@@ -116,6 +120,13 @@ const islands = {
   sound: 'calm',
   balloons: false,
   boats: true,
+  starts: [
+    { x: 790, y: 43, z: -540, heading: 0.25 }, // low towards a long village island and its round neighbour
+    { x: 200, y: 55, z: 2120, heading: -2.92 }, // past a farmstead on its own little island
+    { x: -2180, y: 49, z: -1620, heading: 1.58 }, // west between a wooded ridge and a knoll, into the evening sun
+    { x: -2380, y: 78, z: 1140, heading: -2.15 }, // along the shore of a big hilly island
+    { x: -230, y: 121, z: -10, heading: -0.35 }, // high over the archipelago
+  ],
 };
 
 // ---------------------------------------------------------------- candy kingdom
@@ -623,6 +634,13 @@ const candy = {
   sound: 'musicbox',
   balloons: true,
   boats: false,
+  starts: [
+    { x: -2250, y: 77, z: -680, heading: -0.07 }, // a castle, a second one beyond it
+    { x: 20, y: 97, z: -470, heading: 1.84 }, // gummy bears in the pink hills
+    { x: -540, y: 94, z: 430, heading: 0.82 }, // a soft-serve peak
+    { x: 610, y: 76, z: 1930, heading: -1.77 }, // a windmill village on the mint meadows
+    { x: -1210, y: 51, z: 1080, heading: -2.97 }, // over a soda lake to a giant candy cane
+  ],
 };
 
 // ---------------------------------------------------------------- deep space: fixed planets, one moon, an asteroid belt
