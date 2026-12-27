@@ -17,11 +17,19 @@ export const pick = (rand, list) => list[Math.floor(rand() * list.length)];
 // Moves every vertex by a random offset, the same one for vertices that share a position, so faces stay closed.
 export function jitter(geo, amount, rand) {
   const p = geo.attributes.position;
-  const offsets = new Map();
+  const offsets = new Map(); // by coordinates as printed
+  const spots = new Map(); // by place: a cylinder's seam prints as 0.000 on one side and -0.000 on the other
   for (let i = 0; i < p.count; i++) {
     const key = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
     let o = offsets.get(key);
-    if (!o) { o = [(rand() - 0.5) * amount, (rand() - 0.5) * amount, (rand() - 0.5) * amount]; offsets.set(key, o); }
+    if (!o) {
+      // Drawn even when the spot already has an offset: skipping it would move everything placed later from `rand`.
+      const drawn = [(rand() - 0.5) * amount, (rand() - 0.5) * amount, (rand() - 0.5) * amount];
+      const spot = key.replaceAll('-0.000', '0.000');
+      if (!spots.has(spot)) spots.set(spot, drawn);
+      o = spots.get(spot);
+      offsets.set(key, o);
+    }
     p.setXYZ(i, p.getX(i) + o[0], p.getY(i) + o[1], p.getZ(i) + o[2]);
   }
   return geo;
@@ -106,6 +114,18 @@ export function shadeByHeight(geo, factor) {
   for (let i = 0; i < pos.count; i++) {
     const s = factor(pos.getY(i));
     col.setXYZ(i, col.getX(i) * s, col.getY(i) * s, col.getZ(i) * s);
+  }
+  return geo;
+}
+
+// Blends every vertex colour towards `color` by amount(y), 0 to 1.
+export function tintByHeight(geo, color, amount) {
+  const pos = geo.attributes.position;
+  const col = geo.attributes.color;
+  const c = new THREE.Color(color);
+  for (let i = 0; i < pos.count; i++) {
+    const k = amount(pos.getY(i));
+    col.setXYZ(i, col.getX(i) + (c.r - col.getX(i)) * k, col.getY(i) + (c.g - col.getY(i)) * k, col.getZ(i) + (c.b - col.getZ(i)) * k);
   }
   return geo;
 }

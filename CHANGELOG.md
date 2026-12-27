@@ -3,6 +3,19 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [0.9.9] - 2026-12-27
+
+### Changed
+
+- Island beaches slope into the sea instead of ending in a step, and the surf follows the new waterline.
+- Hills come in four greens and dry out towards the top.
+- Small islands have irregular coastlines, and some have a tall and a low hill on a meadow, so their hills, trees and houses have moved.
+
+### Fixed
+
+- A crack in the shore of every island that let the sea show through.
+- Trees that floated just above the ground.
+
 ## [0.9.8] - 2026-12-27
 
 ### Added
@@ -145,6 +158,7 @@ First public release.
 - CI that lints, tests and packages on every push and pull request; tag pushes publish a GitHub Release with the `.ipk` and a Homebrew Channel manifest (`com.rogger.paperplane.manifest.json`, sha256 of the package).
 - MIT license.
 
+[0.9.9]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.9
 [0.9.8]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.8
 [0.9.7]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.7
 [0.9.4]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.4
