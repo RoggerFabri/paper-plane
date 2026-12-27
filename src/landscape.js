@@ -3,6 +3,7 @@
 //
 // kit: {
 //   shore, lowland: colours; hillColor(i, seed): colour of hill i (no randomness, so layouts stay put);
+//   hillTop: { color, from, to, most }: hills blend towards this colour between two heights (unit space), by `most` at the top;
 //   hillJitter: how lumpy small-island hills are; hills: { count: [min, max], height: [min, max] world units } on big islands;
 //   walls, roofs: colour lists; barn: { wall, roof }; chimney: colour; dots: colours of gumdrops on roof ridges, or null;
 //   smallTree(parts, x, y, z, rand): a tree on a small island (unit space, about 50 world units per unit);
@@ -10,7 +11,7 @@
 // }
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, pick, jitter, part, surfaceHeight, solid, glowing, shadeByHeight } from './geometry.js';
+import { rng, pick, jitter, part, surfaceHeight, solid, glowing, shadeByHeight, tintByHeight } from './geometry.js';
 
 // Big islands are instanced at about BIG_R horizontally and BIG_H vertically (see World). Their props are sized in
 // world units divided by those, so they match the ones on small islands.
@@ -121,17 +122,36 @@ function settle(parts, ground, seed, { houses, barn }, kit) {
   return taken;
 }
 
-// A small island: shore ring, one hill, trees. `settlement` ({ houses: [min, max], barn }) adds a farm or
-// village; omitted, a wild one with only trees. props: false leaves out the trees (for far away; same layout otherwise).
-export function islandGeometry(seed, kit, settlement = null, { props = true } = {}) {
+// A hill's part: its own green, drying out towards the top.
+function hillPart(geo, i, seed, kit) {
+  const { color, from, to, most } = kit.hillTop;
+  return tintByHeight(part(geo, kit.hillColor(i, seed)), color, (y) => most * THREE.MathUtils.smoothstep(y, from, to));
+}
+
+// A small island: a beach, trees and either one broad hill or, with `twin`, a tall and a low one on a meadow.
+// `settlement` ({ houses: [min, max], barn }) adds a farm or village; omitted, a wild one with only trees.
+// props: false leaves out the trees (for far away; same layout otherwise).
+const TREE_SINK = 0.025; // a trunk's foot goes this deep, so its downhill side is not left hanging on a slope
+export function islandGeometry(seed, kit, settlement = null, { props = true, twin = false } = {}) {
   const rand = rng(seed);
-  const parts = [part(jitter(new THREE.CylinderGeometry(1.12, 1.3, 0.3, 11), 0.1, rand), kit.shore)];
+  const shape = coastline(rand, 0.6);
+  const parts = [part(coastDisc([1, 0.08], [1.42, -0.05], shape, 0.03, 16, rand), kit.shore)];
   const hillY = 0.35 + rand() * 0.35;
-  const hill = new THREE.IcosahedronGeometry(1, 1);
-  hill.scale(0.95, hillY, 0.95);
-  const hillPart = part(jitter(hill, kit.hillJitter, rand), kit.hillColor(0, seed));
-  parts.push(hillPart);
-  const taken = settlement ? settle(parts, surfaceHeight(hillPart), seed, settlement, kit) : [];
+  const hill = (radius, height, x, z, i) => {
+    const g = new THREE.IcosahedronGeometry(1, 1);
+    g.scale(radius, height, radius);
+    g.translate(x, 0, z);
+    return hillPart(followCoast(jitter(g, kit.hillJitter * radius, rand), shape), i, seed, kit);
+  };
+  const land = [];
+  if (twin) {
+    const a = rand() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    land.push(part(coastDisc([0.88, 0.13], [0.99, 0.06], shape, 0.02, 16, rand), kit.lowland));
+    land.push(hill(0.58, hillY + 0.1, c * 0.27, s * 0.27, 0), hill(0.4, hillY * 0.62 + 0.06, c * -0.44, s * -0.44, 1));
+  } else land.push(hill(0.95, hillY, 0, 0, 0));
+  parts.push(...land);
+  const ground = surfaceHeight(mergeGeometries(land));
+  const taken = settlement ? settle(parts, ground, seed, settlement, kit) : [];
   if (!props) return mergeGeometries(parts);
   const trees = 4 + Math.floor(rand() * 6);
   for (let i = 0; i < trees; i++) {
@@ -140,8 +160,7 @@ export function islandGeometry(seed, kit, settlement = null, { props = true } = 
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     if (taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.1)) continue;
-    const y = hillY * Math.sqrt(Math.max(0, 1 - (r / 0.95) ** 2)) - 0.04;
-    kit.smallTree(parts, x, y, z, rand);
+    kit.smallTree(parts, x, ground(x, z) - TREE_SINK, z, rand);
   }
   return mergeGeometries(parts);
 }
@@ -168,33 +187,40 @@ export function shoreProfile(geometry) {
   return { radii, min: Math.min(...radii), max: Math.max(...radii) };
 }
 
-// An irregular coastline: radius multiplier by angle.
-function coastline(rand) {
+// An irregular coastline: radius multiplier by angle. depth: how far its bays and points reach, 1 on big islands.
+function coastline(rand, depth = 1) {
   const p = [rand() * 6, rand() * 6, rand() * 6];
-  return (a) => 1 + 0.16 * Math.sin(3 * a + p[0]) + 0.08 * Math.sin(5 * a + p[1]) + 0.05 * Math.sin(9 * a + p[2]);
+  return (a) => 1 + depth * (0.16 * Math.sin(3 * a + p[0]) + 0.08 * Math.sin(5 * a + p[1]) + 0.05 * Math.sin(9 * a + p[2]));
 }
 
-function coastDisc(radius, shape, yBottom, yTop, rand) {
-  const g = new THREE.CylinderGeometry(radius, radius * 1.06, yTop - yBottom, 28);
-  g.translate(0, (yTop + yBottom) / 2, 0);
-  const p = g.attributes.position;
+function followCoast(geo, shape) {
+  const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const f = shape(Math.atan2(p.getZ(i), p.getX(i)));
     p.setX(i, p.getX(i) * f);
     p.setZ(i, p.getZ(i) * f);
   }
-  return jitter(g, 0.015, rand);
+  return geo;
 }
 
-// A big island: shore rim, lowland, rolling hills, 1-2 villages, forests in clusters.
+// A flat-topped layer of land inside the coastline, sloping from its top edge down to its foot: [radius, height] each.
+// A beach's foot lies under water, so the sand runs into the sea instead of ending in a step.
+function coastDisc([topRadius, top], [footRadius, foot], shape, rough, sides, rand) {
+  const g = new THREE.CylinderGeometry(topRadius, footRadius, top - foot, sides);
+  g.translate(0, (top + foot) / 2, 0);
+  return jitter(followCoast(g, shape), rough, rand);
+}
+
+// A big island: beach, lowland, rolling hills, 1-2 villages, forests in clusters.
 // props: false leaves out the forests (for far away; same layout otherwise).
 export function largeIslandGeometry(seed, kit, { props = true } = {}) {
   const rand = rng(seed);
   const shape = coastline(rand);
   const LOWLAND = 0.085;
+  const lowland = part(coastDisc([0.87, LOWLAND], [0.95, 0.03], shape, 0.015, 28, rand), kit.lowland);
   const parts = [
-    part(coastDisc(1, shape, -0.1, 0.05, rand), kit.shore),
-    part(coastDisc(0.88, shape, 0, LOWLAND, rand), kit.lowland),
+    part(coastDisc([0.92, 0.055], [1.13, -0.03], shape, 0.015, 28, rand), kit.shore),
+    lowland,
   ];
   const hills = [];
   const { count: [cMin, cMax], height: [hMin, hMax] } = kit.hills;
@@ -207,13 +233,13 @@ export function largeIslandGeometry(seed, kit, { props = true } = {}) {
     const g = new THREE.IcosahedronGeometry(r, 1);
     g.scale(1, top / r, 1);
     g.translate(Math.cos(a) * d, LOWLAND * 0.5, Math.sin(a) * d);
-    hills.push(part(jitter(g, 0.03, rand), kit.hillColor(i + 1, seed)));
+    hills.push(hillPart(jitter(g, 0.03, rand), i + 1, seed, kit));
   }
   const hillGeo = mergeGeometries(hills);
   parts.push(hillGeo);
-  const onHill = surfaceHeight(hillGeo);
+  const onHill = surfaceHeight(hillGeo), onLowland = surfaceHeight(lowland);
   const onLand = (x, z) => Math.hypot(x, z) < 0.84 * shape(Math.atan2(z, x));
-  const ground = (x, z) => Math.max(onHill(x, z), onLand(x, z) ? LOWLAND : -Infinity);
+  const ground = (x, z) => Math.max(onHill(x, z), onLand(x, z) ? onLowland(x, z) : -Infinity);
   const taken = [];
   const free = (x, z, r) => !taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r);
 
@@ -236,7 +262,7 @@ export function largeIslandGeometry(seed, kit, { props = true } = {}) {
         if (!onLand(x, z) || onHill(x, z) > LOWLAND || !free(x, z, r + 0.006)) continue;
         taken.push({ x, z, r });
         house(parts, {
-          x, z, angle: rand() * Math.PI * 2, w, d: dd, y0: LOWLAND - 0.004, y1: LOWLAND + (3.5 + rand()) / BIG_H,
+          x, z, angle: rand() * Math.PI * 2, w, d: dd, y0: LOWLAND - 0.012, y1: LOWLAND + (3.5 + rand()) / BIG_H,
           rh: (3 + rand()) / BIG_H, wall: pick(rand, kit.walls), roof: pick(rand, kit.roofs),
           chimney: rand() < 0.6 ? 1 : 0, chimneyColor: kit.chimney, unit: 0.375, dots: ridgeDots(kit, rand),
         });

@@ -118,6 +118,18 @@ export function shadeByHeight(geo, factor) {
   return geo;
 }
 
+// Blends every vertex colour towards `color` by amount(y), 0 to 1.
+export function tintByHeight(geo, color, amount) {
+  const pos = geo.attributes.position;
+  const col = geo.attributes.color;
+  const c = new THREE.Color(color);
+  for (let i = 0; i < pos.count; i++) {
+    const k = amount(pos.getY(i));
+    col.setXYZ(i, col.getX(i) + (c.r - col.getX(i)) * k, col.getY(i) + (c.g - col.getY(i)) * k, col.getZ(i) + (c.b - col.getZ(i)) * k);
+  }
+  return geo;
+}
+
 // Puffs of jittered icosahedra arranged as a cumulus: a domed middle, a level base line,
 // and a baked top-lit gradient so the flat facets still read as volume. `colors` are picked
 // per puff. detail 1 is 80 triangles a puff, detail 0 (for far clouds) 20; each puff draws

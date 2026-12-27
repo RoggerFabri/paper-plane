@@ -45,6 +45,8 @@ import { SPACE_ROUTE } from './deep-space.js';
 const ISLANDS = {
   sand: 0xead6a4,
   grass: 0x79b552,
+  hills: [0x79b552, 0x6fad4c, 0x8abb58, 0x69a44e],
+  dryGrass: 0xbfc062,
   trunk: 0x7a5236,
   leaves: 0x3f7f3a,
   leavesLight: 0x568f3e,
@@ -77,7 +79,8 @@ const islands = {
   kit: {
     shore: ISLANDS.sand,
     lowland: ISLANDS.grass,
-    hillColor: () => ISLANDS.grass,
+    hillColor: (i, seed) => ISLANDS.hills[(i + seed) % ISLANDS.hills.length],
+    hillTop: { color: ISLANDS.dryGrass, from: 0.2, to: 0.62, most: 0.5 },
     hillJitter: 0.14,
     hills: { count: [3, 5], height: [14, 48] },
     walls: [0xfff3d6, 0xfffaf0, 0xffdcb4, 0xe8f1d8],
