@@ -150,7 +150,8 @@ function launchStart() {
   let index = startOverride(starts.length, launch.start, query.get('start'));
   if (index === undefined) {
     index = pickStart(starts.length, Math.random(), localStorage.getItem(key));
-    localStorage.setItem(key, index);
+    // A failed write must not stop the launch; the next one may just repeat this start.
+    try { localStorage.setItem(key, index); } catch { /* storage full */ }
   }
   Object.assign(flight, starts[index]);
 }

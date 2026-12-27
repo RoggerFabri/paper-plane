@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [0.9.8] - 2026-12-27
+
+### Added
+
+- Islands and Candy Kingdom open on one of five hand-picked views each, a different one from the launch before. `?start=<0..4>` picks one for testing.
+
+### Changed
+
+- Every shader a scene can show is now compiled behind the menu. Candy Kingdom used to rebuild its confetti shader at every ring, and the first ring, near cloud or starry sky could compile one mid-flight.
+
 ## [0.9.7] - 2026-12-26
 
 ### Changed
@@ -135,6 +145,7 @@ First public release.
 - CI that lints, tests and packages on every push and pull request; tag pushes publish a GitHub Release with the `.ipk` and a Homebrew Channel manifest (`com.rogger.paperplane.manifest.json`, sha256 of the package).
 - MIT license.
 
+[0.9.8]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.8
 [0.9.7]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.7
 [0.9.4]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.4
 [0.9.3]: https://github.com/RoggerFabri/paper-plane/releases/tag/v0.9.3
