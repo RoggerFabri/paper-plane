@@ -128,10 +128,11 @@ function hillPart(geo, i, seed, kit) {
   return tintByHeight(part(geo, kit.hillColor(i, seed)), color, (y) => most * THREE.MathUtils.smoothstep(y, from, to));
 }
 
+const TREE_SINK = 0.025; // a trunk's foot goes this deep, so its downhill side is not left hanging on a slope
+
 // A small island: a beach, trees and either one broad hill or, with `twin`, a tall and a low one on a meadow.
 // `settlement` ({ houses: [min, max], barn }) adds a farm or village; omitted, a wild one with only trees.
 // props: false leaves out the trees (for far away; same layout otherwise).
-const TREE_SINK = 0.025; // a trunk's foot goes this deep, so its downhill side is not left hanging on a slope
 export function islandGeometry(seed, kit, settlement = null, { props = true, twin = false } = {}) {
   const rand = rng(seed);
   const shape = coastline(rand, 0.6);
