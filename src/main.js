@@ -195,6 +195,12 @@ const makeScenePicker = () =>
   createScenePicker(tr('scene.picker'), SCENE_ORDER.map((id) => [id, tr(SCENES[id].nameKey)]), sceneId, setScene);
 let scenePicker = makeScenePicker();
 
+// Links every shader the current scene can show, hidden or not, while a menu still covers the picture.
+function warmUp() {
+  renderer.compile(scene, camera);
+  renderer.compile(rings.prototypes, camera, scene);
+}
+
 function setScene(id) {
   if (id === sceneId) return;
   scenePicker.select(id);
@@ -227,6 +233,7 @@ function setScene(id) {
   // runs there anyway once they do.)
   if (world.space) placeCamera(0);
   if (state !== 'title' && !zenMode) rings.reset(flight);
+  warmUp();
   report('scene', { scene: sceneId });
 }
 // Cycles the current scene's time modes on the live world; fixed modes jump straight to their hour.
@@ -618,4 +625,5 @@ report('launch', { launch, ua: navigator.userAgent, antialias, quality: quality.
 placeCamera(0);
 syncSpeedHidden();
 showMenu('title');
+warmUp();
 requestAnimationFrame(frame);

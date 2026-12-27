@@ -475,7 +475,8 @@ export class World {
     // Keeps this modified program from sharing a cache key with the other lambert materials.
     this.cloudMaterial.customProgramCacheKey = () => 'cloud-collapse';
     // Pooled transparent meshes for near clusters; created on first need, then reused (no per-frame
-    // allocation once warm). Each entry keeps one cloned material for its whole life.
+    // allocation once warm). Each entry keeps one cloned material for its whole life. The first is
+    // made below, hidden, so its shader is compiled with the rest of the world's.
     this.cloudPool = [];
     this.clouds = new TiledProps(this.root, {
       tileSize: 380, radius: 3, salt: 2, material: this.cloudMaterial,
@@ -496,6 +497,7 @@ export class World {
         return items;
       },
     });
+    this.addNearCloud();
     this.applyTimeOfDay();
   }
 
@@ -753,22 +755,25 @@ export class World {
     this.clouds.draw(this.frustum, camera.position);
   }
 
+  // clone() does not copy onBeforeCompile or customProgramCacheKey, so this is a plain
+  // Lambert: real blending, no depth writes, sorted per cluster by the renderer.
+  addNearCloud() {
+    const mesh = new THREE.Mesh(this.clouds.meshes[0].geometry, this.cloudMaterial.clone());
+    mesh.material.transparent = true;
+    mesh.material.depthWrite = false;
+    mesh.visible = false;
+    this.root.add(mesh);
+    this.cloudPool.push(mesh);
+    return mesh;
+  }
+
   // Give each near cluster its own pooled mesh so the renderer can depth-sort it.
   updateNearClouds(camera) {
     let used = 0;
     for (const item of this.clouds.items) {
       const distanceSq = camera.position.distanceToSquared(item.position);
       if (distanceSq <= CLOUD_FADE_NEAR_SQ || distanceSq >= CLOUD_FADE_FAR_SQ) continue;
-      let mesh = this.cloudPool[used];
-      if (!mesh) {
-        mesh = new THREE.Mesh(this.clouds.meshes[item.variant].geometry, this.cloudMaterial.clone());
-        // clone() does not copy onBeforeCompile or customProgramCacheKey, so this is a plain
-        // Lambert: real blending, no depth writes, sorted per cluster by the renderer.
-        mesh.material.transparent = true;
-        mesh.material.depthWrite = false;
-        this.root.add(mesh);
-        this.cloudPool[used] = mesh;
-      }
+      const mesh = this.cloudPool[used] ?? this.addNearCloud();
       mesh.geometry = this.clouds.meshes[item.variant].geometry;
       mesh.position.copy(item.position);
       mesh.quaternion.setFromAxisAngle(UP, item.angle);
