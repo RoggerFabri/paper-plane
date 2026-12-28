@@ -16,13 +16,13 @@
     "deploy": "npm run package && npm run install-tv && npm run launch"
   },
   "dependencies": {
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@webos-tools/cli": "^3.2.6",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
-    "globals": "^17.15.0"
+    "globals": "^17.15.1"
   }
 }
