@@ -24,6 +24,7 @@ import { createReveals, updateReveals } from './landmark-reveal.js';
 import { createSpeedFade, stepSpeedFade } from './speed-fade.js';
 import { SoundScape } from './audio.js';
 import { createFrameStats } from './frame-stats.js';
+import { createSettle, stepSettle } from './settle.js';
 
 const launch = JSON.parse(window.webOSSystem?.launchParams || window.PalmSystem?.launchParams || '{}');
 const query = new URLSearchParams(location.search);
@@ -33,7 +34,6 @@ const $ = (id) => document.getElementById(id);
 let LANG = resolveLocale(launch.lang, query.get('lang'), localStorage.getItem('lang'), navigator.language);
 const tr = (key) => t(LANG, key);
 document.documentElement.lang = LANG;
-$('hint').textContent = tr('hint.stalled');
 
 // ---------------------------------------------------------------- telemetry (dev builds: posts to the collector on the Mac)
 const COLLECTOR = __COLLECTOR__;
@@ -283,11 +283,11 @@ const flightRows = () => [scenePicker.element, ...tiltButton(), [zenLabel(), tog
 const MENUS = {
   title: () => ({
     title: 'Paper Plane',
-    buttons: [[tr('menu.fly'), start], ...flightRows()],
+    buttons: [[tr('menu.fly'), leaveMenu], ...flightRows()],
   }),
   pause: () => ({
     title: tr('menu.paused'),
-    buttons: [[tr('menu.resume'), resume], ...flightRows(), [tr('menu.quit'), exitApp]],
+    buttons: [[tr('menu.resume'), leaveMenu], ...flightRows(), [tr('menu.quit'), exitApp]],
   }),
   options: () => ({
     title: tr('menu.options'),
@@ -435,19 +435,34 @@ async function enableTilt(button) {
   $('help').textContent = on ? controlCopy(controlFlags(), LANG).help : tr('tilt.denied');
 }
 
-function start() {
-  input.recentre();
-  if (!zenMode) rings.reset(flight); // Zen flies ring-free: nothing to lay out on start
+// A menu opened with the remote's buttons leaves the remote asleep, sending no tilt. Flying off then would leave
+// the plane without a pilot, so it holds still in state 'ready' until the remote wakes or an arrow key takes over.
+let hold = null; // while 'ready': the menu Back returns to, when the wait began, and the settling remote
+function leaveMenu() {
+  const from = state;
   hideMenu();
-  state = 'play';
-  document.body.classList.add('playing');
-  toast(controlCopy(controlFlags(), LANG).start);
-  report('start');
+  if (!input.motion.available || input.remoteAwake(performance.now())) {
+    takeOff(from, from === 'title');
+    return;
+  }
+  hold = { from, at: performance.now(), settle: createSettle() };
+  state = 'ready';
 }
-function resume() {
-  hideMenu();
+function takeOff(from, centre) {
+  if (centre) input.recentre();
+  if (from === 'title' && !zenMode) rings.reset(flight); // Zen flies ring-free: nothing to lay out on start
   state = 'play';
   document.body.classList.add('playing');
+  if (centre) toast(controlCopy(controlFlags(), LANG).start);
+  if (from === 'title') report('start');
+}
+function endHold(by) {
+  report('hold', { by, ms: Math.round(performance.now() - hold.at) });
+  takeOff(hold.from, by === 'remote');
+}
+function cancelHold() {
+  state = hold.from;
+  showMenu(state);
 }
 function pause() {
   state = 'pause';
@@ -464,8 +479,12 @@ input.on('ok', () => {
 input.on('back', () => {
   if (menuOpen() && openMenu === 'options') closeOptions();
   else if (state === 'play') pause();
-  else if (state === 'pause') resume();
+  else if (state === 'ready') cancelHold();
+  else if (state === 'pause') leaveMenu();
   else exitApp();
+});
+addEventListener('keydown', (e) => {
+  if (state === 'ready' && !e.repeat && e.key.startsWith('Arrow')) endHold('keys');
 });
 // Up/Down treat the picker as one row and enter it at the selected scene.
 addEventListener('keydown', (e) => {
@@ -482,6 +501,7 @@ addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     if (state === 'play') pause();
+    else if (state === 'ready') cancelHold();
     input.motion.stop();
     sound.suspend();
     skipFrameSample = true;
@@ -514,6 +534,15 @@ function setText(id, text) {
   $(id).textContent = text;
 }
 
+// The text stays while the note fades out.
+let hintKey = null;
+function showHint(key) {
+  if (key === hintKey) return;
+  hintKey = key;
+  if (key) $('hint').textContent = tr(key);
+  $('hint').classList.toggle('show', !!key);
+}
+
 const speedFade = createSpeedFade(flight.speed);
 let speedOpacity = -1;
 function syncSpeedHidden() {
@@ -527,7 +556,8 @@ function updateHud(dt) {
     speedOpacity = wanted;
     $('speed').style.opacity = wanted;
   }
-  $('hint').classList.toggle('show', state === 'play' && input.stalled);
+  if (state === 'ready') showHint(hold.settle.wokeAt === null ? 'hint.wake' : null);
+  else showHint(state === 'play' && input.stalled ? 'hint.stalled' : null);
 
   const ring = rings.current;
   const arrow = $('arrow');
@@ -561,7 +591,9 @@ function frame(now) {
   skipFrameSample = false;
   last = now;
   input.update(now);
-  if (state !== 'pause') {
+  if (state === 'ready' && stepSettle(hold.settle, input.remoteAwake(now), input.tilt?.pitchUp, now)) endHold('remote');
+  const held = state === 'pause' || state === 'ready';
+  if (!held) {
     // Deep Space has no terrain to avoid: the shared step runs bare, then the bodies nudge the plane off.
     stepFlight(flight, state === 'play' ? input : idleControls(now / 1000), dt, world.space ? null : world.terrainAhead(flight, terrain));
     world.pushOutOfSpires(flight);
@@ -599,7 +631,7 @@ function frame(now) {
   // Zen Mode: no gate checks and no chime — the rings are not in the scene to fly through.
   if (!zenMode && state === 'play' && rings.update(plane.position, dt, now / 1000)) sound.chime();
   // No wind in Deep Space: the layer fades down to its idle level on switch; the music stays.
-  sound.wind((flight.speed - FLIGHT.minSpeed) / (FLIGHT.maxSpeed - FLIGHT.minSpeed), Math.abs(flight.bank) / FLIGHT.maxBank, state !== 'pause' && !world.space);
+  sound.wind((flight.speed - FLIGHT.minSpeed) / (FLIGHT.maxSpeed - FLIGHT.minSpeed), Math.abs(flight.bank) / FLIGHT.maxBank, !held && !world.space);
 
   trails.update(plane);
   placeCamera(dt);
