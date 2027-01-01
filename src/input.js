@@ -72,6 +72,9 @@ export class Input {
     else this.keys.delete(e.key);
   }
 
+  // Whether the Magic Remote is sending readings: only in pointer mode, which a shake switches on.
+  remoteAwake(now) { return this.motion.fresh(now) && !!this.tilt; }
+
   recentre() {
     if (this.tilt) this.neutralPitch = this.tilt.pitchUp;
     if (this.gyro.active) this.gyro.recalibrate();
@@ -86,7 +89,7 @@ export class Input {
     let bank = 0;
     let pitch = 0;
     this.stalled = false;
-    if (this.motion.fresh(now) && this.tilt) {
+    if (this.remoteAwake(now)) {
       this.source = 'remote';
       bank = axis(this.tilt.rollRight, 3 * DEG, 40 * DEG);
       pitch = axis(this.tilt.pitchUp - this.neutralPitch, 3 * DEG, 30 * DEG);

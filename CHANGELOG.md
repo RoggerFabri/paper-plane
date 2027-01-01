@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project numbers its releases with `vX.Y.Z` tags.
 
+## [Unreleased]
+
+### Changed
+
+- On the TV, the plane now waits for a sleeping Magic Remote when you start or resume: shake the remote to take off, and the way you hold it becomes level flight. An arrow key also takes off, and Back returns to the menu.
+
 ## [0.9.11] - 2026-12-31
 
 ### Changed
